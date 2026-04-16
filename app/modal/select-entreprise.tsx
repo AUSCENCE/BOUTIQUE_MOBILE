@@ -1,0 +1,145 @@
+import authService from '@/services/authService';
+import { useAuthStore } from '@/store/authStore';
+import { useAppTheme, useThemeStore } from '@/store/themeStore';
+import { Ionicons } from '@expo/vector-icons';
+import { useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+export default function SelectEntrepriseModal() {
+    const [entreprises, setEntreprises] = useState<any[]>([]);
+    const [loading, setLoading] = useState(true);
+    const { setContext, currentEntrepriseId } = useAuthStore();
+    const { setTheme } = useThemeStore();
+    const theme = useAppTheme();
+    const queryClient = useQueryClient();
+
+    useEffect(() => {
+        authService.getMyEntreprises()
+            .then((data) => {
+                const list = Array.isArray(data) ? data : [];
+                setEntreprises(list);
+            })
+            .catch((err) => {
+                console.error('Failed to load entreprises', err.response?.data || err.message);
+                Alert.alert("Erreur", "Impossible de charger les entreprises");
+            })
+            .finally(() => setLoading(false));
+    }, []);
+
+    const handleSelect = async (ent: any) => {
+        setLoading(true);
+        try {
+            const result = await authService.selectEntreprise(ent.id);
+
+            setContext(result.token, ent.id, ent.nom);
+
+            // Apply enterprise theme
+            let settingsObj = result.entreprise?.settings;
+            if (typeof settingsObj === 'string') {
+                try { settingsObj = JSON.parse(settingsObj); } catch { }
+            }
+            if (settingsObj?.primary_color) {
+                setTheme(settingsObj.primary_color, settingsObj.currency || 'XOF');
+            }
+
+            // Invalidate cache to reload data for new enterprise
+            queryClient.invalidateQueries({ queryKey: ['products'] });
+            queryClient.invalidateQueries({ queryKey: ['ventes'] });
+            queryClient.invalidateQueries({ queryKey: ['commandes'] });
+
+            Alert.alert("Succès", `Entreprise "${ent.nom}" sélectionnée !`, [
+                { text: "OK", onPress: () => router.back() }
+            ]);
+        } catch (e: any) {
+            console.error('Erreur selection entreprise', e.response?.data || e.message);
+            Alert.alert("Erreur", "La sélection de l'entreprise a échoué.");
+            setLoading(false);
+        }
+    };
+
+    return (
+        <SafeAreaView style={styles.container} edges={['bottom', 'top']}>
+            <View style={styles.header}>
+                <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
+                    <Ionicons name="close" size={28} color="#333" />
+                </TouchableOpacity>
+                <Text style={styles.title}>Changer d'entreprise</Text>
+                <View style={styles.iconBtn} />
+            </View>
+
+            {loading ? (
+                <View style={styles.center}><ActivityIndicator size="large" color={theme.brand[500]} /></View>
+            ) : (
+                <FlatList
+                    data={entreprises}
+                    keyExtractor={item => item.id.toString()}
+                    contentContainerStyle={{ padding: 20 }}
+                    renderItem={({ item }) => {
+                        const isCurrent = currentEntrepriseId === item.id;
+                        return (
+                            <TouchableOpacity
+                                style={[
+                                    styles.card,
+                                    isCurrent && { borderColor: theme.brand[500], borderWidth: 2, backgroundColor: theme.brand[50] }
+                                ]}
+                                onPress={() => handleSelect(item)}
+                            >
+                                <View style={styles.icon}>
+                                    <Ionicons name="business" size={24} color={isCurrent ? theme.brand[600] : '#666'} />
+                                </View>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={[styles.text, isCurrent && { color: theme.brand[700], fontFamily: 'Outfit_700Bold' }]}>{item.nom}</Text>
+                                    {isCurrent && <Text style={{ fontSize: 12, color: theme.brand[600], fontFamily: 'Outfit_500Medium' }}>Actuellement sélectionnée</Text>}
+                                </View>
+                                {isCurrent && (
+                                    <Ionicons name="checkmark-circle" size={24} color={theme.brand[500]} />
+                                )}
+                            </TouchableOpacity>
+                        );
+                    }}
+                    ListEmptyComponent={() => (
+                        <View style={styles.center}>
+                            <Text style={{ fontFamily: 'Outfit_400Regular', color: '#888' }}>Aucune entreprise disponible</Text>
+                        </View>
+                    )}
+                />
+            )}
+        </SafeAreaView>
+    );
+}
+
+const styles = StyleSheet.create({
+    container: { flex: 1, backgroundColor: '#f9fafb' },
+    header: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 16,
+        borderBottomWidth: 1,
+        borderBottomColor: '#eee',
+        paddingBottom: 10,
+        paddingTop: 10,
+    },
+    iconBtn: { padding: 4, width: 40 },
+    title: { fontFamily: 'Outfit_600SemiBold', fontSize: 18, color: '#333' },
+    center: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: 50 },
+    card: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#fff',
+        padding: 18,
+        borderRadius: 14,
+        marginBottom: 12,
+        elevation: 2,
+        shadowColor: '#000',
+        shadowOpacity: 0.05,
+        shadowOffset: { width: 0, height: 2 },
+        borderWidth: 2,
+        borderColor: 'transparent',
+    },
+    icon: { marginRight: 15, backgroundColor: '#f0f0f0', width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+    text: { fontFamily: 'Outfit_500Medium', fontSize: 16, color: '#444' },
+});

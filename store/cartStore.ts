@@ -1,0 +1,146 @@
+import { create } from 'zustand';
+import { CartItem, Reduction, Reference, Taille } from '../types';
+
+interface CartStore {
+    items: CartItem[];
+    reduction: Reduction | null;
+    reductionManuelle: number;
+    clientNom: string;
+    modePaiement: 'especes' | 'kkiapay';
+    montantRecu: number;
+    telephone: string;
+
+    // Actions
+    addItem: (ref: Reference, taille?: Taille) => void;
+    removeItem: (referenceId: number, tailleId?: number | null) => void;
+    updateQuantite: (referenceId: number, quantite: number, tailleId?: number | null) => void;
+    clearCart: () => void;
+    applyReduction: (reduction: Reduction | null) => void;
+    setReductionManuelle: (pct: number) => void;
+    setClientNom: (nom: string) => void;
+    setModePaiement: (mode: CartStore['modePaiement']) => void;
+    setMontantRecu: (montant: number) => void;
+    setTelephone: (tel: string) => void;
+
+    // Computed
+    getSubtotal: () => number;
+    getMontantRemise: () => number;
+    getTotal: () => number;
+    getMonnaie: () => number;
+    getItemCount: () => number;
+}
+
+// Build a unique key for cart items: reference_id + optional taille_id
+const itemKey = (refId: number, tailleId?: number | null) => `${refId}-${tailleId ?? 'none'}`;
+const itemKeyFromItem = (i: CartItem) => itemKey(i.reference_id, i.taille_id);
+
+export const useCartStore = create<CartStore>((set, get) => ({
+    items: [],
+    reduction: null,
+    reductionManuelle: 0,
+    clientNom: '',
+    modePaiement: 'especes',
+    montantRecu: 0,
+    telephone: '',
+
+    addItem: (ref, taille) => {
+        const items = get().items;
+        const key = itemKey(ref.id, taille?.id);
+        const existing = items.find((i) => itemKeyFromItem(i) === key);
+
+        if (existing) {
+            set({
+                items: items.map((i) =>
+                    itemKeyFromItem(i) === key ? { ...i, quantite: i.quantite + 1 } : i
+                ),
+            });
+        } else {
+            set({
+                items: [
+                    ...items,
+                    {
+                        reference_id: ref.id,
+                        referenceCode: ref.reference,
+                        produit_nom: ref.produit?.name || 'Produit inconnu',
+                        image_url: ref.image_url || ref.image,
+                        prix_unitaire: ref.pivot?.prix_vente || 0,
+                        stock: taille ? taille.quantite : (ref.pivot?.stock || 0),
+                        quantite: 1,
+                        taille_id: taille?.id ?? null,
+                        taille_nom: taille?.taille?.nom ?? null,
+                    },
+                ],
+            });
+        }
+    },
+
+    removeItem: (referenceId, tailleId) => {
+        const key = itemKey(referenceId, tailleId);
+        set({ items: get().items.filter((i) => itemKeyFromItem(i) !== key) });
+    },
+
+    updateQuantite: (referenceId, quantite, tailleId) => {
+        if (quantite <= 0) {
+            get().removeItem(referenceId, tailleId);
+            return;
+        }
+        const key = itemKey(referenceId, tailleId);
+        set({
+            items: get().items.map((i) =>
+                itemKeyFromItem(i) === key ? { ...i, quantite } : i
+            ),
+        });
+    },
+
+    clearCart: () => {
+        set({
+            items: [],
+            reduction: null,
+            reductionManuelle: 0,
+            clientNom: '',
+            montantRecu: 0,
+            modePaiement: 'especes',
+            telephone: '',
+        });
+    },
+
+    applyReduction: (reduction) => set({ reduction }),
+    setReductionManuelle: (pct) => set({ reductionManuelle: pct }),
+    setClientNom: (nom) => set({ clientNom: nom }),
+    setModePaiement: (mode) => set({ modePaiement: mode }),
+    setMontantRecu: (montant) => set({ montantRecu: montant }),
+    setTelephone: (tel) => set({ telephone: tel }),
+
+    getSubtotal: () => {
+        return get().items.reduce(
+            (sum, item) => sum + item.prix_unitaire * item.quantite,
+            0
+        );
+    },
+
+    getMontantRemise: () => {
+        const subtotal = get().getSubtotal();
+        const { reduction, reductionManuelle } = get();
+        let remisePct = reductionManuelle;
+        if (reduction) {
+            if (reduction.type === 'pourcentage') {
+                remisePct += reduction.valeur;
+            } else {
+                return reduction.valeur + (subtotal * reductionManuelle) / 100;
+            }
+        }
+        return (subtotal * remisePct) / 100;
+    },
+
+    getTotal: () => {
+        return Math.max(0, get().getSubtotal() - get().getMontantRemise());
+    },
+
+    getMonnaie: () => {
+        return Math.max(0, get().montantRecu - get().getTotal());
+    },
+
+    getItemCount: () => {
+        return get().items.reduce((sum, item) => sum + item.quantite, 0);
+    },
+}));
