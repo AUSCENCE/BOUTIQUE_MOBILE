@@ -1,14 +1,16 @@
 import { Badge } from '@/components/ui/Badge';
 import { Colors } from '@/constants/Colors';
 import saleService from '@/services/saleService';
+import ticketService from '@/services/ticketService';
 import { useAppTheme, useThemeStore } from '@/store/themeStore';
 import { Vente } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import React from 'react';
+import React, { useState } from 'react';
 import {
     ActivityIndicator,
+    Alert,
     ScrollView,
     StyleSheet,
     Text,
@@ -39,6 +41,18 @@ export default function VenteDetailModal() {
     const { id } = useLocalSearchParams<{ id: string }>();
     const theme = useAppTheme();
     const currency = useThemeStore(s => s.currency);
+    const [loadingTicket, setLoadingTicket] = useState(false);
+
+    const handleVoirTicket = async () => {
+        setLoadingTicket(true);
+        try {
+            await ticketService.openTicket(parseInt(id));
+        } catch (e: any) {
+            Alert.alert('Erreur', e.message || "Impossible d'ouvrir le ticket.");
+        } finally {
+            setLoadingTicket(false);
+        }
+    };
 
     const { data, isLoading } = useQuery({
         queryKey: ['vente', id],
@@ -89,7 +103,7 @@ export default function VenteDetailModal() {
                             <View style={styles.ligneInfo}>
                                 <Text style={styles.ligneName}>
                                     {ligne.produit_nom || ligne.reference?.produit?.name || ligne.reference?.reference}
-                                    {ligne.taille?.nom ? ` — ${ligne.taille.nom}` : ''}
+                                    {ligne.taille?.libelle ? ` — ${ligne.taille.libelle}` : ''}
                                 </Text>
                                 <Text style={styles.ligneDetails}>
                                     {ligne.prix_unitaire.toLocaleString('fr-FR')} × {ligne.quantite}
@@ -144,6 +158,22 @@ export default function VenteDetailModal() {
                     )}
                 </View>
 
+                <TouchableOpacity
+                    style={[styles.ticketBtn, { backgroundColor: theme.brand[500] }]}
+                    onPress={handleVoirTicket}
+                    disabled={loadingTicket}
+                    activeOpacity={0.85}
+                >
+                    {loadingTicket ? (
+                        <ActivityIndicator color="#fff" size="small" />
+                    ) : (
+                        <>
+                            <Ionicons name="receipt-outline" size={18} color="#fff" />
+                            <Text style={styles.ticketBtnText}>Voir le ticket</Text>
+                        </>
+                    )}
+                </TouchableOpacity>
+
                 <TouchableOpacity style={styles.closeBtn} onPress={() => router.back()}>
                     <Text style={styles.closeBtnText}>Fermer</Text>
                 </TouchableOpacity>
@@ -190,6 +220,15 @@ const styles = StyleSheet.create({
     totalLabel: { fontFamily: 'Outfit_700Bold', fontSize: 15, color: Colors.gray[900] },
     totalValue: { fontFamily: 'Outfit_700Bold', fontSize: 18 },
     divider: { height: 1, backgroundColor: Colors.gray[100], marginVertical: 4 },
+    ticketBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        paddingVertical: 14,
+        borderRadius: 10,
+    },
+    ticketBtnText: { fontFamily: 'Outfit_600SemiBold', fontSize: 15, color: '#fff' },
     closeBtn: {
         alignItems: 'center',
         paddingVertical: 14,

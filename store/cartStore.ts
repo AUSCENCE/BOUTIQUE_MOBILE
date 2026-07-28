@@ -45,7 +45,11 @@ export const useCartStore = create<CartStore>((set, get) => ({
 
     addItem: (ref, taille) => {
         const items = get().items;
-        const key = itemKey(ref.id, taille?.id);
+        // `taille.id` is the pivot row's own id (ReferenceEntrepriseTaille.id) —
+        // the backend expects the real size id (`taille.taille.id`) when validating
+        // a sale, so that's what must be stored/sent as `taille_id`.
+        const realTailleId = taille?.taille?.id ?? null;
+        const key = itemKey(ref.id, realTailleId);
         const existing = items.find((i) => itemKeyFromItem(i) === key);
 
         if (existing) {
@@ -66,8 +70,8 @@ export const useCartStore = create<CartStore>((set, get) => ({
                         prix_unitaire: ref.pivot?.prix_vente || 0,
                         stock: taille ? taille.quantite : (ref.pivot?.stock || 0),
                         quantite: 1,
-                        taille_id: taille?.id ?? null,
-                        taille_nom: taille?.taille?.nom ?? null,
+                        taille_id: realTailleId,
+                        taille_nom: taille?.taille?.libelle ?? null,
                     },
                 ],
             });

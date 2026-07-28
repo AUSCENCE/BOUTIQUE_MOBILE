@@ -8,8 +8,8 @@ jest.mock('expo-secure-store', () => ({
 }));
 
 describe('AuthStore', () => {
-    beforeEach(() => {
-        useAuthStore.getState().logout();
+    beforeEach(async () => {
+        await useAuthStore.getState().logout();
     });
 
     it('should be unauthenticated by default', () => {
@@ -19,25 +19,31 @@ describe('AuthStore', () => {
         expect(state.currentEntrepriseId).toBeNull();
     });
 
-    it('should log in correctly', () => {
+    it('should set auth (login) correctly', () => {
         const mockUser = { id: 1, name: 'Test', email: 'test@example.com' };
-        useAuthStore.getState().login('fake-token', mockUser as any, 5);
+        const mockEntreprises = [{ id: 5, nom: 'Boutique A' }];
+        useAuthStore.getState().setAuth('fake-token', mockUser, mockEntreprises);
 
         const state = useAuthStore.getState();
         expect(state.token).toBe('fake-token');
         expect(state.user).toEqual(mockUser);
-        expect(state.currentEntrepriseId).toBe(5);
+        expect(state.entreprises).toEqual(mockEntreprises);
     });
 
-    it('should change current entreprise', () => {
-        useAuthStore.getState().setCurrentEntreprise(12);
+    it('should set the entreprise context', () => {
+        useAuthStore.getState().setContext('fake-token', 12, 'Boutique B');
 
-        expect(useAuthStore.getState().currentEntrepriseId).toBe(12);
+        const state = useAuthStore.getState();
+        expect(state.currentEntrepriseId).toBe(12);
+        expect(state.currentEntrepriseNom).toBe('Boutique B');
     });
 
-    it('should clear data on logout', () => {
-        useAuthStore.getState().login('fake-token', { id: 1, name: 'x', email: 'x' } as any, 5);
-        useAuthStore.getState().logout();
+    it('should clear data on logout', async () => {
+        const mockUser = { id: 1, name: 'x', email: 'x' };
+        useAuthStore.getState().setAuth('fake-token', mockUser, []);
+        useAuthStore.getState().setContext('fake-token', 5);
+
+        await useAuthStore.getState().logout();
 
         const state = useAuthStore.getState();
         expect(state.token).toBeNull();

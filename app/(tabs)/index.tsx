@@ -33,7 +33,7 @@ export default function CaisseScreen() {
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['products'],
-    queryFn: () => referenceService.listForEntreprise().then((r: any) => r.datas ?? r.data ?? r),
+    queryFn: () => referenceService.listForEntreprise().then((r: any) => r.datas?.data ?? r.datas ?? r.data ?? r),
     retry: 1,
   });
 
@@ -46,6 +46,8 @@ export default function CaisseScreen() {
       (p) =>
         p.produit?.name?.toLowerCase().includes(q) ||
         p.produit?.categorie?.name?.toLowerCase().includes(q) ||
+        p.marque?.name?.toLowerCase().includes(q) ||
+        p.modele?.toLowerCase().includes(q) ||
         p.reference?.toLowerCase().includes(q)
     );
   }, [products, search]);
@@ -186,7 +188,7 @@ export default function CaisseScreen() {
                   disabled={t.quantite <= 0}
                 >
                   <Text style={[styles.tailleName, t.quantite <= 0 && { color: Colors.gray[400] }]}>
-                    {t.taille?.nom ?? `#${t.id}`}
+                    {t.taille?.libelle ?? `#${t.id}`}
                   </Text>
                   <Text style={[
                     styles.tailleStock,

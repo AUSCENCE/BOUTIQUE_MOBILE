@@ -95,6 +95,32 @@ export default function ParametresScreen() {
                     </View>
                 </View>
 
+                <Section title="Modules">
+                    <SettingRow
+                        icon="people-outline"
+                        label="Clients"
+                        onPress={() => router.push('/clients/index' as any)}
+                    />
+                    <View style={styles.divider} />
+                    <SettingRow
+                        icon="wallet-outline"
+                        label="Dépenses"
+                        onPress={() => router.push('/depenses/index' as any)}
+                    />
+                    <View style={styles.divider} />
+                    <SettingRow
+                        icon="finger-print-outline"
+                        label="Présences"
+                        onPress={() => router.push('/presences/index' as any)}
+                    />
+                    <View style={styles.divider} />
+                    <SettingRow
+                        icon="calculator-outline"
+                        label="Point Financier"
+                        onPress={() => router.push('/point-financier/index' as any)}
+                    />
+                </Section>
+
                 <Section title="Configuration">
                     <SettingRow
                         icon="business-outline"

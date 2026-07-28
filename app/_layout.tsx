@@ -106,6 +106,16 @@ export default function RootLayout() {
           }}
         />
         <Stack.Screen
+          name="modal/kkiapay-checkout"
+          options={{
+            presentation: 'modal',
+            title: 'Paiement Mobile Money',
+            headerStyle: { backgroundColor: brandColor },
+            headerTintColor: '#fff',
+            headerTitleStyle: { fontFamily: 'Outfit_600SemiBold' },
+          }}
+        />
+        <Stack.Screen
           name="modal/vente-detail"
           options={{
             presentation: 'modal',
@@ -121,6 +131,108 @@ export default function RootLayout() {
             presentation: 'modal',
             headerShown: false,
             animation: 'slide_from_bottom',
+          }}
+        />
+        <Stack.Screen
+          name="clients/index"
+          options={{
+            title: 'Clients',
+            headerStyle: { backgroundColor: brandColor },
+            headerTintColor: '#fff',
+            headerTitleStyle: { fontFamily: 'Outfit_600SemiBold' },
+          }}
+        />
+        <Stack.Screen
+          name="clients/[id]"
+          options={{
+            title: 'Détails client',
+            headerStyle: { backgroundColor: brandColor },
+            headerTintColor: '#fff',
+            headerTitleStyle: { fontFamily: 'Outfit_600SemiBold' },
+          }}
+        />
+        <Stack.Screen
+          name="modal/client-form"
+          options={{
+            presentation: 'modal',
+            title: 'Client',
+            headerStyle: { backgroundColor: brandColor },
+            headerTintColor: '#fff',
+            headerTitleStyle: { fontFamily: 'Outfit_600SemiBold' },
+          }}
+        />
+        <Stack.Screen
+          name="depenses/index"
+          options={{
+            title: 'Dépenses',
+            headerStyle: { backgroundColor: brandColor },
+            headerTintColor: '#fff',
+            headerTitleStyle: { fontFamily: 'Outfit_600SemiBold' },
+          }}
+        />
+        <Stack.Screen
+          name="depenses/categories"
+          options={{
+            title: 'Catégories de dépenses',
+            headerStyle: { backgroundColor: brandColor },
+            headerTintColor: '#fff',
+            headerTitleStyle: { fontFamily: 'Outfit_600SemiBold' },
+          }}
+        />
+        <Stack.Screen
+          name="modal/depense-form"
+          options={{
+            presentation: 'modal',
+            title: 'Dépense',
+            headerStyle: { backgroundColor: brandColor },
+            headerTintColor: '#fff',
+            headerTitleStyle: { fontFamily: 'Outfit_600SemiBold' },
+          }}
+        />
+        <Stack.Screen
+          name="presences/index"
+          options={{
+            title: 'Présences',
+            headerStyle: { backgroundColor: brandColor },
+            headerTintColor: '#fff',
+            headerTitleStyle: { fontFamily: 'Outfit_600SemiBold' },
+          }}
+        />
+        <Stack.Screen
+          name="presences/config"
+          options={{
+            title: 'Config. horaires',
+            headerStyle: { backgroundColor: brandColor },
+            headerTintColor: '#fff',
+            headerTitleStyle: { fontFamily: 'Outfit_600SemiBold' },
+          }}
+        />
+        <Stack.Screen
+          name="point-financier/index"
+          options={{
+            title: 'Point Financier',
+            headerStyle: { backgroundColor: brandColor },
+            headerTintColor: '#fff',
+            headerTitleStyle: { fontFamily: 'Outfit_600SemiBold' },
+          }}
+        />
+        <Stack.Screen
+          name="point-financier/[id]"
+          options={{
+            title: 'Détail du point',
+            headerStyle: { backgroundColor: brandColor },
+            headerTintColor: '#fff',
+            headerTitleStyle: { fontFamily: 'Outfit_600SemiBold' },
+          }}
+        />
+        <Stack.Screen
+          name="modal/point-financier-form"
+          options={{
+            presentation: 'modal',
+            title: 'Nouveau point financier',
+            headerStyle: { backgroundColor: brandColor },
+            headerTintColor: '#fff',
+            headerTitleStyle: { fontFamily: 'Outfit_600SemiBold' },
           }}
         />
       </Stack>

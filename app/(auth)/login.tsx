@@ -71,7 +71,7 @@ export default function LoginScreen() {
         try {
             const result = await authService.selectEntreprise(entId);
 
-            setContext(result.token, entId, entNom || result.entreprise?.nom);
+            setContext(result.token, entId, entNom || result.entreprise?.nom, result.role);
 
             // Configure Theme from enterprise settings
             let settingsObj = result.entreprise?.settings;

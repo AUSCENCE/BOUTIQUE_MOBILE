@@ -1,6 +1,6 @@
-import * as SecureStore from 'expo-secure-store';
 import { create } from 'zustand';
 import { Colors as DefaultColors } from '@/constants/Colors';
+import { storage } from './storage';
 
 const THEME_KEY = 'boutique_theme_settings';
 
@@ -74,7 +74,7 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
             const newColors = { ...DefaultColors, brand: dynamicBrand };
 
             // Persist locally for immediate load next time
-            await SecureStore.setItemAsync(THEME_KEY, JSON.stringify({ primaryColor, currency }));
+            await storage.setItem(THEME_KEY, JSON.stringify({ primaryColor, currency }));
 
             set({ primaryColor, currency, colors: newColors });
         } else {
@@ -84,7 +84,7 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
 
     loadTheme: async () => {
         try {
-            const data = await SecureStore.getItemAsync(THEME_KEY);
+            const data = await storage.getItem(THEME_KEY);
             if (data) {
                 const parsed = JSON.parse(data);
                 if (parsed.primaryColor) {
@@ -99,7 +99,7 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
     },
 
     resetTheme: async () => {
-        await SecureStore.deleteItemAsync(THEME_KEY);
+        await storage.deleteItem(THEME_KEY);
         set({
             primaryColor: null,
             currency: 'XOF',

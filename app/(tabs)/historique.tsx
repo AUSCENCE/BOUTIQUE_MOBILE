@@ -4,9 +4,9 @@ import saleService from '@/services/saleService';
 import { useAppTheme, useThemeStore } from '@/store/themeStore';
 import { Vente } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
     ActivityIndicator,
     FlatList,
@@ -19,8 +19,26 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-// Mock data for dev (emptied since real API is used)
-const MOCK_VENTES: Vente[] = [];
+// Semaine en cours : lundi 00:00:00 → dimanche 23:59:59 (heure locale)
+function getCurrentWeekRange() {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const fmt = (d: Date) =>
+        `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+
+    const now = new Date();
+    const day = now.getDay(); // 0 = dimanche ... 6 = samedi
+    const diffToMonday = day === 0 ? 6 : day - 1;
+
+    const monday = new Date(now);
+    monday.setHours(0, 0, 0, 0);
+    monday.setDate(now.getDate() - diffToMonday);
+
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+    sunday.setHours(23, 59, 59, 999);
+
+    return { start: fmt(monday), end: fmt(sunday), key: fmt(monday).slice(0, 10) };
+}
 
 function venteBadge(statut: Vente['statut']) {
     switch (statut) {
@@ -50,24 +68,48 @@ function formatDate(dateStr: string) {
 
 export default function HistoriqueScreen() {
     const [search, setSearch] = useState('');
+    const [debouncedSearch, setDebouncedSearch] = useState('');
     const theme = useAppTheme();
     const currency = useThemeStore(s => s.currency);
 
-    const { data, isLoading, refetch, isRefetching } = useQuery({
-        queryKey: ['ventes'],
-        queryFn: () => saleService.listByEntreprise().then((r: any) => r.datas?.data ?? r.datas ?? r.data ?? r),
+    const week = useMemo(() => getCurrentWeekRange(), []);
+
+    // Débounce : évite un fetch réseau à chaque frappe. Le backend filtre déjà
+    // sur `commandes.code` OU `client.nom` avec un seul terme de recherche —
+    // donc un unique champ couvre à la fois "client" et "n° de facture".
+    useEffect(() => {
+        const t = setTimeout(() => setDebouncedSearch(search.trim()), 400);
+        return () => clearTimeout(t);
+    }, [search]);
+
+    const {
+        data,
+        isLoading,
+        refetch,
+        isRefetching,
+        fetchNextPage,
+        hasNextPage,
+        isFetchingNextPage,
+    } = useInfiniteQuery({
+        queryKey: ['ventes', 'semaine', week.key, debouncedSearch],
+        queryFn: ({ pageParam }) =>
+            saleService
+                .listByPeriod(week.start, week.end, pageParam, debouncedSearch || undefined)
+                .then((r: any) => r.datas ?? r.data ?? r),
+        initialPageParam: 1,
+        getNextPageParam: (lastPage: any) => {
+            const current = lastPage?.current_page ?? 1;
+            const last = lastPage?.last_page ?? 1;
+            return current < last ? current + 1 : undefined;
+        },
+        placeholderData: keepPreviousData,
         retry: 1,
     });
 
-    const ventes: Vente[] = data ?? MOCK_VENTES;
-
-    const filtered = search.trim()
-        ? ventes.filter(
-            (v) =>
-                v.reference.toLowerCase().includes(search.toLowerCase()) ||
-                v.client?.nom?.toLowerCase().includes(search.toLowerCase())
-        )
-        : ventes;
+    const ventes: Vente[] = useMemo(
+        () => (data?.pages ?? []).flatMap((page: any) => page?.data ?? []),
+        [data]
+    );
 
     const totalJour = ventes
         .filter(
@@ -90,13 +132,14 @@ export default function HistoriqueScreen() {
                     <Text style={styles.salesCount}>{ventes.filter(v => v.statut !== 'annulee' && v.statut !== 'annulée').length} ventes</Text>
                 </View>
             </View>
+            <Text style={styles.weekLabel}>Semaine en cours</Text>
 
             {/* Search */}
             <View style={styles.searchBar}>
                 <Ionicons name="search-outline" size={18} color={Colors.gray[400]} />
                 <TextInput
                     style={styles.input}
-                    placeholder="Rechercher par référence ou client..."
+                    placeholder="Rechercher par n° de facture ou client..."
                     placeholderTextColor={Colors.gray[400]}
                     value={search}
                     onChangeText={setSearch}
@@ -109,7 +152,7 @@ export default function HistoriqueScreen() {
                 </View>
             ) : (
                 <FlatList
-                    data={filtered}
+                    data={ventes}
                     keyExtractor={(item) => item.id.toString()}
                     refreshControl={
                         <RefreshControl
@@ -117,6 +160,15 @@ export default function HistoriqueScreen() {
                             onRefresh={refetch}
                             tintColor={theme.brand[500]}
                         />
+                    }
+                    onEndReached={() => {
+                        if (hasNextPage && !isFetchingNextPage) fetchNextPage();
+                    }}
+                    onEndReachedThreshold={0.4}
+                    ListFooterComponent={
+                        isFetchingNextPage ? (
+                            <ActivityIndicator style={styles.footerLoader} size="small" color={theme.brand[500]} />
+                        ) : null
                     }
                     renderItem={({ item }) => (
                         <TouchableOpacity
@@ -146,7 +198,7 @@ export default function HistoriqueScreen() {
                     ListEmptyComponent={() => (
                         <View style={styles.center}>
                             <Ionicons name="time-outline" size={48} color={Colors.gray[300]} />
-                            <Text style={styles.emptyText}>Aucune vente trouvée</Text>
+                            <Text style={styles.emptyText}>Aucune vente cette semaine</Text>
                         </View>
                     )}
                 />
@@ -171,6 +223,14 @@ const styles = StyleSheet.create({
     summaryValue: { fontFamily: 'Outfit_700Bold', fontSize: 22, color: '#fff', marginTop: 4 },
     summaryRight: { alignItems: 'center', gap: 4 },
     salesCount: { fontFamily: 'Outfit_500Medium', fontSize: 12, color: '#fff' },
+    weekLabel: {
+        fontFamily: 'Outfit_500Medium',
+        fontSize: 12,
+        color: Colors.gray[500],
+        marginHorizontal: 16,
+        marginBottom: 4,
+    },
+    footerLoader: { paddingVertical: 16 },
     searchBar: {
         flexDirection: 'row',
         alignItems: 'center',

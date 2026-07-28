@@ -54,3 +54,19 @@ export const getEntrepriseId = (): number => {
     if (!id) throw new Error("Aucune entreprise sélectionnée");
     return id;
 };
+
+// ApiResponseTools::format() on the backend always returns HTTP 200, even for
+// `success: false` responses (validation/business errors) — axios never throws
+// on those. Callers that need failures to actually reject must go through this.
+export interface ApiEnvelope<T> {
+    message: string;
+    success: boolean;
+    datas: T;
+}
+
+export const unwrap = <T,>(data: ApiEnvelope<T>): T => {
+    if (!data.success) {
+        throw new Error(data.message || 'Une erreur est survenue.');
+    }
+    return data.datas;
+};

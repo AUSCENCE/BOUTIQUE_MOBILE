@@ -1,5 +1,7 @@
 import { Button } from '@/components/ui/Button';
 import { Colors } from '@/constants/Colors';
+import { showSaleSuccess } from '@/services/checkoutSuccess';
+import factureService from '@/services/factureService';
 import saleService from '@/services/saleService';
 import { useCartStore } from '@/store/cartStore';
 import { useAppTheme, useThemeStore } from '@/store/themeStore';
@@ -19,10 +21,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 type ModePaiement = 'especes' | 'kkiapay';
 
+const KKIAPAY_CONFIGURED = !!process.env.EXPO_PUBLIC_KKIAPAY_PUBLIC_KEY;
+
 const MODES: { label: string; value: ModePaiement; icon: string }[] = [
     { label: 'Espèces', value: 'especes', icon: '💵' },
     { label: 'KKiAPay', value: 'kkiapay', icon: '📱' },
 ];
+
+interface SaleResult {
+    commandeId: number;
+    factureId?: number;
+}
 
 export default function PaiementModal() {
     const {
@@ -43,6 +52,10 @@ export default function PaiementModal() {
     } = useCartStore();
 
     const [loading, setLoading] = useState(false);
+    // Retained across retries once the sale (and its facture) exist, so a
+    // payment failure never re-triggers createDirectSale — stock is already
+    // deducted at that point and must not be deducted twice.
+    const [saleResult, setSaleResult] = useState<SaleResult | null>(null);
     const subtotal = getSubtotal();
     const remise = getMontantRemise();
     const total = getTotal();
@@ -51,38 +64,69 @@ export default function PaiementModal() {
     const currency = useThemeStore(s => s.currency);
 
     const handleValider = async () => {
-        if (modePaiement === 'especes' && montantRecu < total) {
+        if (!saleResult && modePaiement === 'especes' && montantRecu < total) {
             Alert.alert('Montant insuffisant', `Le montant reçu (${montantRecu.toLocaleString('fr-FR')} ${currency}) est inférieur au total (${total.toLocaleString('fr-FR')} ${currency})`);
             return;
         }
+        if (modePaiement === 'kkiapay' && !KKIAPAY_CONFIGURED) {
+            Alert.alert('KKiaPay non configuré', "Ce mode de paiement n'est pas encore activé. Choisissez Espèces ou contactez votre administrateur.");
+            return;
+        }
+
         setLoading(true);
         try {
-            const payload = {
-                client_nom: clientNom || undefined,
-                mode_paiement: modePaiement,
-                montant_recu: modePaiement === 'especes' ? montantRecu : undefined,
-                lignes: items.map((i) => ({
-                    reference_id: i.reference_id,
-                    taille_id: i.taille_id ?? null,
-                    quantite: i.quantite,
-                    prix_unitaire: i.prix_unitaire,
-                    remise: 0,
-                })),
-            };
+            let commandeId: number;
+            if (saleResult?.commandeId) {
+                commandeId = saleResult.commandeId;
+            } else {
+                const payload = {
+                    client_nom: clientNom || undefined,
+                    mode_paiement: modePaiement,
+                    montant_recu: modePaiement === 'especes' ? montantRecu : undefined,
+                    lignes: items.map((i) => ({
+                        reference_id: i.reference_id,
+                        taille_id: i.taille_id ?? null,
+                        quantite: i.quantite,
+                        prix_unitaire: i.prix_unitaire,
+                        remise: 0,
+                    })),
+                };
 
-            const resp = await saleService.createDirectSale(payload);
-            const commandeData = resp.datas || resp.data || resp;
-            const commande = commandeData.commande || commandeData;
+                const resp = await saleService.createDirectSale(payload);
+                const commandeData = resp.datas || resp.data || resp;
+                const commande = commandeData.commande || commandeData;
+                commandeId = commande.id;
+                setSaleResult({ commandeId });
+            }
 
-            // TODO Integration KKiaPay Mobile si nécessaire. Pour l'instant on libère le panier.
-            clearCart();
-            Alert.alert('Vente réussie', modePaiement === 'especes' ? `Monnaie à rendre : ${monnaie.toLocaleString('fr-FR')} ${currency}` : `Redirection KKiAPay simulée vers le web...`, [
-                { text: 'OK', onPress: () => router.replace('/(tabs)/historique') }
-            ]);
+            let factureId: number;
+            if (saleResult?.factureId) {
+                factureId = saleResult.factureId;
+            } else {
+                const facture = await factureService.ensureFacture(commandeId);
+                factureId = facture.id;
+                setSaleResult({ commandeId, factureId });
+            }
 
+            if (modePaiement === 'especes') {
+                await factureService.payerEspeces(factureId, total);
+                clearCart();
+                setSaleResult(null);
+                await showSaleSuccess(commandeId, `Monnaie à rendre : ${monnaie.toLocaleString('fr-FR')} ${currency}`);
+            } else {
+                router.push({
+                    pathname: '/modal/kkiapay-checkout',
+                    params: {
+                        factureId: String(factureId),
+                        commandeId: String(commandeId),
+                        montant: String(total),
+                        telephone: telephone || undefined,
+                    },
+                });
+            }
         } catch (e: any) {
             console.error('Erreur Checkout:', e.response?.data || e.message);
-            Alert.alert('Erreur', e.response?.data?.message || 'Erreur lors de la validation.');
+            Alert.alert('Erreur', e.response?.data?.message || e.message || 'Erreur lors de la validation.');
         } finally {
             setLoading(false);
         }
@@ -91,6 +135,15 @@ export default function PaiementModal() {
     return (
         <SafeAreaView style={styles.container} edges={['bottom']}>
             <ScrollView contentContainerStyle={styles.scroll}>
+                {saleResult && (
+                    <View style={[styles.lockedBanner, { backgroundColor: theme.brand[50] }]}>
+                        <Ionicons name="information-circle-outline" size={18} color={theme.brand[600]} />
+                        <Text style={[styles.lockedBannerText, { color: theme.brand[700] }]}>
+                            Vente #{saleResult.commandeId} enregistrée — finalisez le paiement ci-dessous.
+                        </Text>
+                    </View>
+                )}
+
                 {/* Summary */}
                 <View style={styles.summaryCard}>
                     <Text style={styles.summaryTitle}>Récapitulatif</Text>
@@ -140,18 +193,26 @@ export default function PaiementModal() {
                 <View style={styles.section}>
                     <Text style={styles.sectionLabel}>Mode de paiement</Text>
                     <View style={styles.modesGrid}>
-                        {MODES.map((m) => (
-                            <TouchableOpacity
-                                key={m.value}
-                                style={[styles.modeBtn, modePaiement === m.value && { borderColor: theme.brand[500], backgroundColor: theme.brand[50] }]}
-                                onPress={() => setModePaiement(m.value)}
-                            >
-                                <Text style={styles.modeEmoji}>{m.icon}</Text>
-                                <Text style={[styles.modeText, modePaiement === m.value && { color: theme.brand[600] }]}>
-                                    {m.label}
-                                </Text>
-                            </TouchableOpacity>
-                        ))}
+                        {MODES.map((m) => {
+                            const disabled = m.value === 'kkiapay' && !KKIAPAY_CONFIGURED;
+                            return (
+                                <TouchableOpacity
+                                    key={m.value}
+                                    style={[
+                                        styles.modeBtn,
+                                        modePaiement === m.value && { borderColor: theme.brand[500], backgroundColor: theme.brand[50] },
+                                        disabled && styles.modeBtnDisabled,
+                                    ]}
+                                    onPress={() => setModePaiement(m.value)}
+                                >
+                                    <Text style={styles.modeEmoji}>{m.icon}</Text>
+                                    <Text style={[styles.modeText, modePaiement === m.value && { color: theme.brand[600] }]}>
+                                        {m.label}
+                                    </Text>
+                                    {disabled && <Text style={styles.modeDisabledTag}>Non configuré</Text>}
+                                </TouchableOpacity>
+                            );
+                        })}
                     </View>
                 </View>
 
@@ -194,7 +255,7 @@ export default function PaiementModal() {
                 )}
 
                 <Button
-                    title="✅ Valider la vente"
+                    title={saleResult ? '🔁 Réessayer le paiement' : '✅ Valider la vente'}
                     onPress={handleValider}
                     loading={loading}
                     size="lg"
@@ -208,6 +269,14 @@ export default function PaiementModal() {
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: Colors.gray[50] },
     scroll: { padding: 16, gap: 16 },
+    lockedBanner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        borderRadius: 10,
+        padding: 12,
+    },
+    lockedBannerText: { flex: 1, fontFamily: 'Outfit_500Medium', fontSize: 13 },
     summaryCard: {
         backgroundColor: '#fff',
         borderRadius: 14,
@@ -256,8 +325,10 @@ const styles = StyleSheet.create({
         borderWidth: 1.5,
         borderColor: Colors.gray[200],
     },
+    modeBtnDisabled: { opacity: 0.55 },
     modeEmoji: { fontSize: 22 },
     modeText: { fontFamily: 'Outfit_500Medium', fontSize: 13, color: Colors.gray[600] },
+    modeDisabledTag: { fontFamily: 'Outfit_400Regular', fontSize: 10, color: Colors.gray[400] },
     monnaieRow: {
         flexDirection: 'row',
         alignItems: 'center',

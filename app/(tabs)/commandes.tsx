@@ -61,6 +61,27 @@ export default function CommandesScreen() {
         ? commandes
         : commandes.filter((c) => c.statut === filter || c.statut === filter + 'e' || c.statut === filter + 'é');
 
+    const handleValider = (commande: any) => {
+        Alert.alert(
+            'Valider la commande',
+            `Confirmer la validation de ${commande.reference} ? Le stock sera décompté.`,
+            [
+                { text: 'Annuler', style: 'cancel' },
+                {
+                    text: 'Valider',
+                    onPress: async () => {
+                        try {
+                            await saleService.valider(commande.id);
+                            queryClient.invalidateQueries({ queryKey: ['commandes'] });
+                        } catch (e: any) {
+                            Alert.alert('Erreur', e.response?.data?.message || 'Impossible de valider la commande.');
+                        }
+                    },
+                },
+            ]
+        );
+    };
+
     const handleLivrer = (commande: any) => {
         Alert.prompt
             ? Alert.prompt(
@@ -149,6 +170,15 @@ export default function CommandesScreen() {
                             <Text style={styles.date}>{formatDate(item.date_commande || item.date)}</Text>
                             <View style={styles.cardBottom}>
                                 <Text style={[styles.total, { color: theme.brand[500] }]}>{(item.montant_total ?? item.total ?? 0).toLocaleString('fr-FR')} {currency}</Text>
+                                {item.statut === 'en_attente' && (
+                                    <TouchableOpacity
+                                        style={[styles.deliverBtn, styles.validateBtn]}
+                                        onPress={() => handleValider(item)}
+                                    >
+                                        <Ionicons name="checkmark-done-outline" size={16} color="#fff" />
+                                        <Text style={styles.deliverText}>Valider</Text>
+                                    </TouchableOpacity>
+                                )}
                                 {(item.statut === 'validee' || item.statut === 'validée') && (
                                     <TouchableOpacity
                                         style={styles.deliverBtn}
@@ -235,6 +265,7 @@ const styles = StyleSheet.create({
         borderRadius: 8,
     },
     deliverText: { fontFamily: 'Outfit_600SemiBold', fontSize: 13, color: '#fff' },
+    validateBtn: { backgroundColor: '#026aa2' },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 60, gap: 12 },
     emptyText: { fontFamily: 'Outfit_400Regular', fontSize: 15, color: Colors.gray[400] },
 });

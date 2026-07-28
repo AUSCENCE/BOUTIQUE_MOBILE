@@ -45,8 +45,12 @@ export function ProductCard({ product, onPress }: ProductCardProps) {
                 )}
             </View>
             <View style={styles.info}>
+                {product.marque?.name && (
+                    <Text style={styles.marque}>{product.marque.name}</Text>
+                )}
                 <Text style={styles.name} numberOfLines={2}>
                     {product.produit?.name || 'Inconnu'}
+                    {product.modele ? ` — ${product.modele}` : ''}
                 </Text>
                 {product.produit?.categorie && (
                     <Text style={styles.categorie}>{product.produit.categorie.name}</Text>
@@ -123,10 +127,17 @@ const styles = StyleSheet.create({
     info: {
         flex: 1,
     },
+    marque: {
+        fontFamily: 'Outfit_500Medium',
+        fontSize: 11,
+        color: Colors.gray[500],
+        textTransform: 'uppercase',
+    },
     name: {
         fontFamily: 'Outfit_600SemiBold',
         fontSize: 14,
         color: Colors.gray[800],
+        marginTop: 1,
     },
     categorie: {
         fontFamily: 'Outfit_400Regular',
