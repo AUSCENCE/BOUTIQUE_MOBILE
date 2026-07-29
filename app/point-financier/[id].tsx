@@ -5,6 +5,7 @@ import pointFinancierService from '@/services/pointFinancierService';
 import { useAuthStore } from '@/store/authStore';
 import { useAppTheme, useThemeStore } from '@/store/themeStore';
 import { PointFinancier } from '@/types';
+import { toNumber } from '@/utils/money';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -59,7 +60,7 @@ export default function PointFinancierDetailScreen() {
     const ventesCount: number = data?.ventes?.length ?? 0;
 
     useEffect(() => {
-        if (point?.montant_declare != null) setMontantDeclare(String(point.montant_declare));
+        if (point?.montant_declare != null) setMontantDeclare(String(toNumber(point.montant_declare)));
     }, [point?.montant_declare]);
 
     const refresh = () => {
@@ -144,12 +145,12 @@ export default function PointFinancierDetailScreen() {
                 <View style={styles.statsRow}>
                     <View style={styles.statCard}>
                         <Text style={styles.statLabel}>Ventes calculées</Text>
-                        <Text style={styles.statValue}>{point.montant_ventes_calcule.toLocaleString('fr-FR')} {currency}</Text>
+                        <Text style={styles.statValue}>{toNumber(point.montant_ventes_calcule).toLocaleString('fr-FR')} {currency}</Text>
                     </View>
                     <View style={styles.statCard}>
                         <Text style={styles.statLabel}>Écart</Text>
-                        <Text style={[styles.statValue, { color: (point.ecart ?? 0) === 0 ? Colors.success[600] : Colors.error[500] }]}>
-                            {(point.ecart ?? 0).toLocaleString('fr-FR')} {currency}
+                        <Text style={[styles.statValue, { color: toNumber(point.ecart) === 0 ? Colors.success[600] : Colors.error[500] }]}>
+                            {toNumber(point.ecart).toLocaleString('fr-FR')} {currency}
                         </Text>
                     </View>
                 </View>

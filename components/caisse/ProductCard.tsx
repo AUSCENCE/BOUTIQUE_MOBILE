@@ -1,6 +1,7 @@
 import { Colors } from '@/constants/Colors';
 import { useAppTheme, useThemeStore } from '@/store/themeStore';
 import { Reference } from '@/types';
+import { toNumber } from '@/utils/money';
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import {
@@ -56,7 +57,7 @@ export function ProductCard({ product, onPress }: ProductCardProps) {
                     <Text style={styles.categorie}>{product.produit.categorie.name}</Text>
                 )}
                 <Text style={[styles.prix, { color: theme.brand[500] }]}>
-                    {(product.pivot?.prix_vente || 0).toLocaleString('fr-FR')} {currency}
+                    {toNumber(product.pivot?.prix_vente).toLocaleString('fr-FR')} {currency}
                 </Text>
                 <Text
                     style={[

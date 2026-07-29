@@ -32,7 +32,7 @@ export default function ClientFormModal() {
 
     useEffect(() => {
         if (!isEdit) return;
-        clientService.show(parseInt(id!))
+        clientService.show(id!)
             .then((r: any) => {
                 const client = r.datas ?? r.data ?? r;
                 setNom(client.nom ?? '');
@@ -58,7 +58,7 @@ export default function ClientFormModal() {
                 adresse: adresse.trim() || undefined,
             };
             if (isEdit) {
-                await clientService.update(parseInt(id!), payload);
+                await clientService.update(id!, payload);
                 queryClient.invalidateQueries({ queryKey: ['client', id] });
             } else {
                 await clientService.create(payload);

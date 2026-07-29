@@ -3,6 +3,7 @@ import { Colors } from '@/constants/Colors';
 import depenseService from '@/services/depenseService';
 import { useAppTheme } from '@/store/themeStore';
 import { CategorieDepense } from '@/types';
+import { toNumber } from '@/utils/money';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -51,7 +52,7 @@ export default function DepenseFormModal() {
             .then((r: any) => {
                 const dep = r.datas ?? r.data ?? r;
                 setLibelle(dep.libelle ?? '');
-                setMontant(dep.montant != null ? String(dep.montant) : '');
+                setMontant(dep.montant != null ? String(toNumber(dep.montant)) : '');
                 setDateDepense(dep.date_depense ?? todayIso());
                 setCategorieId(dep.categorie_id ?? null);
                 setStatut(dep.statut ?? 'en_attente');

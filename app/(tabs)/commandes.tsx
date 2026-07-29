@@ -2,6 +2,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Colors } from '@/constants/Colors';
 import saleService from '@/services/saleService';
 import { useAppTheme, useThemeStore } from '@/store/themeStore';
+import { toNumber } from '@/utils/money';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
@@ -169,7 +170,7 @@ export default function CommandesScreen() {
                             )}
                             <Text style={styles.date}>{formatDate(item.date_commande || item.date)}</Text>
                             <View style={styles.cardBottom}>
-                                <Text style={[styles.total, { color: theme.brand[500] }]}>{(item.montant_total ?? item.total ?? 0).toLocaleString('fr-FR')} {currency}</Text>
+                                <Text style={[styles.total, { color: theme.brand[500] }]}>{toNumber(item.montant_total ?? item.total).toLocaleString('fr-FR')} {currency}</Text>
                                 {item.statut === 'en_attente' && (
                                     <TouchableOpacity
                                         style={[styles.deliverBtn, styles.validateBtn]}

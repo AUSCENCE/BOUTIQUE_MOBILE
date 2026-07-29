@@ -33,8 +33,8 @@ const clientService = {
      * Détails d'un client
      * GET /clients/{id}
      */
-    async show(clientId: number) {
-        const response = await api.get(`/entreprises/${getEntrepriseId()}/clients/${clientId}`);
+    async show(clientId: string) {
+        const response = await api.get(`/clients/${clientId}`);
         return response.data;
     },
 
@@ -42,7 +42,7 @@ const clientService = {
      * Détails d'un client + historique des commandes + stats
      * GET /clients/{id}/details
      */
-    async showWithDetails(clientId: number) {
+    async showWithDetails(clientId: string) {
         const response = await api.get(`/clients/${clientId}/details`);
         return response.data;
     },
@@ -51,7 +51,7 @@ const clientService = {
      * Modifier un client
      * PUT /clients/{id}
      */
-    async update(clientId: number, data: ClientPayload) {
+    async update(clientId: string, data: ClientPayload) {
         const response = await api.put(`/clients/${clientId}`, data);
         return response.data;
     },
@@ -60,7 +60,7 @@ const clientService = {
      * Supprimer un client (refusé côté backend s'il a des commandes)
      * DELETE /clients/{id}
      */
-    async destroy(clientId: number) {
+    async destroy(clientId: string) {
         const response = await api.delete(`/clients/${clientId}`);
         return response.data;
     },

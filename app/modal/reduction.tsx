@@ -4,6 +4,7 @@ import saleService from '@/services/saleService';
 import { useCartStore } from '@/store/cartStore';
 import { useAppTheme, useThemeStore } from '@/store/themeStore';
 import { Reduction } from '@/types';
+import { toNumber } from '@/utils/money';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
@@ -116,8 +117,8 @@ export default function ReductionModal() {
                                 <Text style={styles.reductionName}>{r.nom}</Text>
                                 <Text style={[styles.reductionValeur, { color: theme.brand[500] }]}>
                                     {r.type === 'pourcentage'
-                                        ? `-${r.valeur}%`
-                                        : `-${r.valeur.toLocaleString('fr-FR')} ${currency}`}
+                                        ? `-${toNumber(r.valeur)}%`
+                                        : `-${toNumber(r.valeur).toLocaleString('fr-FR')} ${currency}`}
                                 </Text>
                             </View>
                             {reduction?.id === r.id && (

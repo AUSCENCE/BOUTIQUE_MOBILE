@@ -4,6 +4,7 @@ import { Colors } from '@/constants/Colors';
 import clientService from '@/services/clientService';
 import { useAppTheme, useThemeStore } from '@/store/themeStore';
 import { ClientDetails } from '@/types';
+import { toNumber } from '@/utils/money';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -43,7 +44,7 @@ export default function ClientDetailScreen() {
 
     const { data, isLoading } = useQuery({
         queryKey: ['client', id],
-        queryFn: () => clientService.showWithDetails(parseInt(id)).then((r: any) => r.datas ?? r.data ?? r),
+        queryFn: () => clientService.showWithDetails(id).then((r: any) => r.datas ?? r.data ?? r),
         retry: 1,
         enabled: !!id,
     });
@@ -61,7 +62,7 @@ export default function ClientDetailScreen() {
                     style: 'destructive',
                     onPress: async () => {
                         try {
-                            await clientService.destroy(parseInt(id));
+                            await clientService.destroy(id);
                             queryClient.invalidateQueries({ queryKey: ['clients'] });
                             router.back();
                         } catch (e: any) {
@@ -150,7 +151,7 @@ export default function ClientDetailScreen() {
                             </View>
                             <Text style={styles.orderDate}>{formatDate(c.created_at)}</Text>
                             <View style={styles.orderBottom}>
-                                <Text style={styles.orderTotal}>{c.total.toLocaleString('fr-FR')} {currency}</Text>
+                                <Text style={styles.orderTotal}>{toNumber(c.total).toLocaleString('fr-FR')} {currency}</Text>
                                 {c.reste_a_payer > 0 && (
                                     <Text style={styles.orderReste}>Reste : {c.reste_a_payer.toLocaleString('fr-FR')} {currency}</Text>
                                 )}

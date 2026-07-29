@@ -3,6 +3,7 @@ import { Colors } from '@/constants/Colors';
 import depenseService from '@/services/depenseService';
 import { useAppTheme, useThemeStore } from '@/store/themeStore';
 import { Depense, DepenseStat } from '@/types';
+import { toNumber } from '@/utils/money';
 import { Ionicons } from '@expo/vector-icons';
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
@@ -47,7 +48,7 @@ export default function DepensesScreen() {
         placeholderData: keepPreviousData,
     });
     const stats: DepenseStat[] = statsData ?? [];
-    const totalMois = stats.reduce((s, c) => s + c.total, 0);
+    const totalMois = stats.reduce((s, c) => s + toNumber(c.total), 0);
 
     const {
         data,
@@ -103,7 +104,7 @@ export default function DepensesScreen() {
                     <View style={styles.categoriesRow}>
                         {stats.slice(0, 4).map((s) => (
                             <View key={s.categorie} style={styles.categoryPill}>
-                                <Text style={styles.categoryPillText}>{s.categorie} · {s.total.toLocaleString('fr-FR')}</Text>
+                                <Text style={styles.categoryPillText}>{s.categorie} · {toNumber(s.total).toLocaleString('fr-FR')}</Text>
                             </View>
                         ))}
                     </View>
@@ -147,7 +148,7 @@ export default function DepensesScreen() {
                                 <Text style={styles.date}>{new Date(item.date_depense).toLocaleDateString('fr-FR')}</Text>
                             </View>
                             <View style={styles.cardBottom}>
-                                <Text style={[styles.montant, { color: theme.brand[500] }]}>{item.montant.toLocaleString('fr-FR')} {currency}</Text>
+                                <Text style={[styles.montant, { color: theme.brand[500] }]}>{toNumber(item.montant).toLocaleString('fr-FR')} {currency}</Text>
                                 {item.source_type && (
                                     <Text style={styles.autoTag}>Générée automatiquement</Text>
                                 )}

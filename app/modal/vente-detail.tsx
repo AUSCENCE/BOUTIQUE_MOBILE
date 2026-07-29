@@ -4,6 +4,7 @@ import saleService from '@/services/saleService';
 import ticketService from '@/services/ticketService';
 import { useAppTheme, useThemeStore } from '@/store/themeStore';
 import { Vente } from '@/types';
+import { toNumber } from '@/utils/money';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -106,11 +107,11 @@ export default function VenteDetailModal() {
                                     {ligne.taille?.libelle ? ` — ${ligne.taille.libelle}` : ''}
                                 </Text>
                                 <Text style={styles.ligneDetails}>
-                                    {ligne.prix_unitaire.toLocaleString('fr-FR')} × {ligne.quantite}
+                                    {toNumber(ligne.prix_unitaire).toLocaleString('fr-FR')} × {ligne.quantite}
                                 </Text>
                             </View>
                             <Text style={[styles.ligneTotal, { color: theme.brand[600] }]}>
-                                {(ligne.sous_total ?? ligne.total ?? 0).toLocaleString('fr-FR')} {currency}
+                                {toNumber(ligne.sous_total ?? ligne.total).toLocaleString('fr-FR')} {currency}
                             </Text>
                         </View>
                     ))}
@@ -122,37 +123,37 @@ export default function VenteDetailModal() {
                     <View style={styles.summaryRow}>
                         <Text style={styles.label}>Sous-total</Text>
                         <Text style={styles.value}>
-                            {((vente.montant_total ?? vente.total ?? 0) + (vente.remise ?? 0)).toLocaleString('fr-FR')} {currency}
+                            {(toNumber(vente.montant_total ?? vente.total) + toNumber(vente.remise)).toLocaleString('fr-FR')} {currency}
                         </Text>
                     </View>
-                    {vente.remise && vente.remise > 0 && (
+                    {toNumber(vente.remise) > 0 && (
                         <View style={styles.summaryRow}>
                             <Text style={[styles.label, { color: Colors.success[600] }]}>Remise</Text>
                             <Text style={[styles.value, { color: Colors.success[600] }]}>
-                                -{vente.remise.toLocaleString('fr-FR')} {currency}
+                                -{toNumber(vente.remise).toLocaleString('fr-FR')} {currency}
                             </Text>
                         </View>
                     )}
                     <View style={[styles.summaryRow, styles.totalRow]}>
                         <Text style={styles.totalLabel}>Total payé</Text>
-                        <Text style={[styles.totalValue, { color: theme.brand[500] }]}>{(vente.montant_total ?? vente.total ?? 0).toLocaleString('fr-FR')} {currency}</Text>
+                        <Text style={[styles.totalValue, { color: theme.brand[500] }]}>{toNumber(vente.montant_total ?? vente.total).toLocaleString('fr-FR')} {currency}</Text>
                     </View>
                     <View style={styles.divider} />
                     <View style={styles.summaryRow}>
                         <Text style={styles.label}>Mode de paiement</Text>
                         <Text style={styles.value}>{modePaiementLabel(vente.mode_paiement)}</Text>
                     </View>
-                    {vente.montant_recu && (
+                    {vente.montant_recu != null && (
                         <View style={styles.summaryRow}>
                             <Text style={styles.label}>Montant reçu</Text>
-                            <Text style={styles.value}>{vente.montant_recu.toLocaleString('fr-FR')} {currency}</Text>
+                            <Text style={styles.value}>{toNumber(vente.montant_recu).toLocaleString('fr-FR')} {currency}</Text>
                         </View>
                     )}
-                    {vente.monnaie !== undefined && vente.monnaie > 0 && (
+                    {toNumber(vente.monnaie) > 0 && (
                         <View style={styles.summaryRow}>
                             <Text style={[styles.label, { color: Colors.warning[600] }]}>Monnaie rendue</Text>
                             <Text style={[styles.value, { color: Colors.warning[600] }]}>
-                                {vente.monnaie.toLocaleString('fr-FR')} {currency}
+                                {toNumber(vente.monnaie).toLocaleString('fr-FR')} {currency}
                             </Text>
                         </View>
                     )}

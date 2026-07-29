@@ -3,6 +3,7 @@ import { Colors } from '@/constants/Colors';
 import saleService from '@/services/saleService';
 import { useAppTheme, useThemeStore } from '@/store/themeStore';
 import { Vente } from '@/types';
+import { toNumber } from '@/utils/money';
 import { Ionicons } from '@expo/vector-icons';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
@@ -117,7 +118,7 @@ export default function HistoriqueScreen() {
                 v.statut !== 'annulee' && v.statut !== 'annulée' &&
                 new Date(v.date_commande).toDateString() === new Date().toDateString()
         )
-        .reduce((s, v) => s + (v.montant_total ?? v.total ?? 0), 0);
+        .reduce((s, v) => s + toNumber(v.montant_total ?? v.total), 0);
 
     return (
         <SafeAreaView style={styles.container} edges={['bottom']}>
@@ -190,7 +191,7 @@ export default function HistoriqueScreen() {
                             </View>
                             <View style={styles.cardBottom}>
                                 <Text style={styles.modeText}>{modePaiementLabel((item as any).mode_paiement)}</Text>
-                                <Text style={[styles.total, { color: theme.brand[500] }]}>{(item.montant_total ?? item.total ?? 0).toLocaleString('fr-FR')} {currency}</Text>
+                                <Text style={[styles.total, { color: theme.brand[500] }]}>{toNumber(item.montant_total ?? item.total).toLocaleString('fr-FR')} {currency}</Text>
                             </View>
                         </TouchableOpacity>
                     )}

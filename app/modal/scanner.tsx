@@ -3,6 +3,7 @@ import { Colors } from '@/constants/Colors';
 import referenceService from '@/services/referenceService';
 import { useCartStore } from '@/store/cartStore';
 import { useAppTheme, useThemeStore } from '@/store/themeStore';
+import { toNumber } from '@/utils/money';
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { router } from 'expo-router';
@@ -35,7 +36,7 @@ export default function ScannerModal() {
             if (product) {
                 addItem(product);
                 const productName = product.produit?.name || product.reference || 'Produit';
-                const productPrice = product.pivot?.prix_vente || 0;
+                const productPrice = toNumber(product.pivot?.prix_vente);
                 Alert.alert(
                     '✅ Produit ajouté',
                     `${productName}\n${productPrice.toLocaleString('fr-FR')} ${currency}`,

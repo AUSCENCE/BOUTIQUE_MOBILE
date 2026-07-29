@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { CartItem, Reduction, Reference, Taille } from '../types';
+import { toNumber } from '../utils/money';
 
 interface CartStore {
     items: CartItem[];
@@ -67,7 +68,10 @@ export const useCartStore = create<CartStore>((set, get) => ({
                         referenceCode: ref.reference,
                         produit_nom: ref.produit?.name || 'Produit inconnu',
                         image_url: ref.image_url || ref.image,
-                        prix_unitaire: ref.pivot?.prix_vente || 0,
+                        // ref.pivot.prix_vente comes from the API as a numeric *string*
+                        // (Laravel decimal-cast fields serialize that way) — coerce here,
+                        // once, so every downstream consumer of prix_unitaire gets a real number.
+                        prix_unitaire: toNumber(ref.pivot?.prix_vente),
                         stock: taille ? taille.quantite : (ref.pivot?.stock || 0),
                         quantite: 1,
                         taille_id: realTailleId,
@@ -128,9 +132,9 @@ export const useCartStore = create<CartStore>((set, get) => ({
         let remisePct = reductionManuelle;
         if (reduction) {
             if (reduction.type === 'pourcentage') {
-                remisePct += reduction.valeur;
+                remisePct += toNumber(reduction.valeur);
             } else {
-                return reduction.valeur + (subtotal * reductionManuelle) / 100;
+                return toNumber(reduction.valeur) + (subtotal * reductionManuelle) / 100;
             }
         }
         return (subtotal * remisePct) / 100;

@@ -3,6 +3,7 @@ import { Colors } from '@/constants/Colors';
 import pointFinancierService from '@/services/pointFinancierService';
 import { useAppTheme, useThemeStore } from '@/store/themeStore';
 import { PointFinancier } from '@/types';
+import { toNumber } from '@/utils/money';
 import { Ionicons } from '@expo/vector-icons';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
@@ -120,16 +121,16 @@ export default function PointFinancierScreen() {
                             <View style={styles.cardBottom}>
                                 <View>
                                     <Text style={styles.label}>Calculé</Text>
-                                    <Text style={styles.montant}>{item.montant_ventes_calcule.toLocaleString('fr-FR')} {currency}</Text>
+                                    <Text style={styles.montant}>{toNumber(item.montant_ventes_calcule).toLocaleString('fr-FR')} {currency}</Text>
                                 </View>
                                 <View>
                                     <Text style={styles.label}>Déclaré</Text>
-                                    <Text style={styles.montant}>{(item.montant_declare ?? 0).toLocaleString('fr-FR')} {currency}</Text>
+                                    <Text style={styles.montant}>{toNumber(item.montant_declare).toLocaleString('fr-FR')} {currency}</Text>
                                 </View>
                                 <View>
                                     <Text style={styles.label}>Écart</Text>
-                                    <Text style={[styles.montant, { color: (item.ecart ?? 0) === 0 ? Colors.success[600] : Colors.error[500] }]}>
-                                        {(item.ecart ?? 0).toLocaleString('fr-FR')}
+                                    <Text style={[styles.montant, { color: toNumber(item.ecart) === 0 ? Colors.success[600] : Colors.error[500] }]}>
+                                        {toNumber(item.ecart).toLocaleString('fr-FR')}
                                     </Text>
                                 </View>
                             </View>
