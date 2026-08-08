@@ -43,13 +43,14 @@ export default function SelectEntrepriseModal() {
         try {
             const result = await authService.selectEntreprise(ent.id);
 
-            setContext(result.token, ent.id, ent.nom, result.role);
-
-            // Apply enterprise theme
+            // Apply enterprise theme + KKiaPay key
             let settingsObj = result.entreprise?.settings;
             if (typeof settingsObj === 'string') {
                 try { settingsObj = JSON.parse(settingsObj); } catch { }
             }
+
+            setContext(result.token, ent.id, ent.nom, result.role, settingsObj?.kkiapay_public_key);
+
             if (settingsObj?.primary_color) {
                 setTheme(settingsObj.primary_color, settingsObj.currency || 'XOF');
             }

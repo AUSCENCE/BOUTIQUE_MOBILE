@@ -1,9 +1,12 @@
 import { Colors } from '@/constants/Colors';
 import authService from '@/services/authService';
+import { BASE_URL } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { useThemeStore } from '@/store/themeStore';
 import { Ionicons } from '@expo/vector-icons';
+import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import React, { useState } from 'react';
 import {
     ActivityIndicator,
@@ -71,13 +74,14 @@ export default function LoginScreen() {
         try {
             const result = await authService.selectEntreprise(entId);
 
-            setContext(result.token, entId, entNom || result.entreprise?.nom, result.role);
-
-            // Configure Theme from enterprise settings
+            // Configure Theme + KKiaPay key from enterprise settings
             let settingsObj = result.entreprise?.settings;
             if (typeof settingsObj === 'string') {
                 try { settingsObj = JSON.parse(settingsObj); } catch { }
             }
+
+            setContext(result.token, entId, entNom || result.entreprise?.nom, result.role, settingsObj?.kkiapay_public_key);
+
             if (settingsObj?.primary_color) {
                 setTheme(settingsObj.primary_color, settingsObj.currency || 'XOF');
             }
@@ -87,6 +91,56 @@ export default function LoginScreen() {
             Alert.alert('Erreur', 'Impossible de sélectionner l\'entreprise.');
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleGoogleLogin = async () => {
+        setLoading(true);
+        try {
+            // Le backend fait transiter cette URL de callback à travers l'aller-
+            // retour OAuth (paramètre `state`) et y redirige une fois l'utilisateur
+            // authentifié auprès de Google — openAuthSessionAsync intercepte cette
+            // redirection au niveau OS, ce qui fonctionne dans Expo Go (contrairement
+            // à un SDK OAuth natif qui nécessiterait un dev-client).
+            const redirectUri = Linking.createURL('auth-callback');
+            const authUrl = `${BASE_URL}/auth/google?redirect_uri=${encodeURIComponent(redirectUri)}`;
+            const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUri);
+
+            if (result.type !== 'success') {
+                // Annulé/fermé par l'utilisateur — rien à signaler.
+                setLoading(false);
+                return;
+            }
+
+            const { queryParams } = Linking.parse(result.url);
+            const { access_token, user, entreprises, error } = queryParams as Record<string, string | undefined>;
+
+            if (error || !access_token || !user) {
+                Alert.alert('Connexion Google échouée', error || "Aucune information reçue de Google.");
+                setLoading(false);
+                return;
+            }
+
+            const parsedUser = JSON.parse(user);
+            const parsedEntreprises = entreprises ? JSON.parse(entreprises) : [];
+
+            setAuth(access_token, parsedUser, parsedEntreprises);
+
+            if (parsedEntreprises.length > 0) {
+                if (parsedEntreprises.length === 1) {
+                    await handleSelectEnterprise(parsedEntreprises[0].id, parsedEntreprises[0].nom);
+                } else {
+                    setEntreprisesList(parsedEntreprises);
+                    setStep('select_enterprise');
+                    setLoading(false);
+                }
+            } else {
+                Alert.alert('Aucune entreprise', "Vous n'êtes assigné à aucune entreprise.");
+                setLoading(false);
+            }
+        } catch (err: any) {
+            setLoading(false);
+            Alert.alert('Connexion Google échouée', err.message || 'Une erreur est survenue.');
         }
     };
 
@@ -178,6 +232,24 @@ export default function LoginScreen() {
                                             <Text style={styles.loginBtnText}>Se connecter</Text>
                                         </>
                                     )}
+                                </TouchableOpacity>
+
+                                {/* Divider */}
+                                <View style={styles.dividerRow}>
+                                    <View style={styles.dividerLine} />
+                                    <Text style={styles.dividerText}>ou</Text>
+                                    <View style={styles.dividerLine} />
+                                </View>
+
+                                {/* Google Login Button */}
+                                <TouchableOpacity
+                                    style={[styles.googleBtn, loading && styles.loginBtnDisabled]}
+                                    onPress={handleGoogleLogin}
+                                    disabled={loading}
+                                    activeOpacity={0.85}
+                                >
+                                    <Ionicons name="logo-google" size={20} color={Colors.gray[700]} />
+                                    <Text style={styles.googleBtnText}>Continuer avec Google</Text>
                                 </TouchableOpacity>
                             </>
                         ) : (
@@ -307,6 +379,38 @@ const styles = StyleSheet.create({
         fontFamily: 'Outfit_700Bold',
         fontSize: 16,
         color: '#fff',
+    },
+    dividerRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        marginTop: 4,
+    },
+    dividerLine: {
+        flex: 1,
+        height: 1,
+        backgroundColor: Colors.gray[200],
+    },
+    dividerText: {
+        fontFamily: 'Outfit_400Regular',
+        fontSize: 13,
+        color: Colors.gray[400],
+    },
+    googleBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 10,
+        borderRadius: 12,
+        height: 52,
+        borderWidth: 1.5,
+        borderColor: Colors.gray[200],
+        backgroundColor: '#fff',
+    },
+    googleBtnText: {
+        fontFamily: 'Outfit_600SemiBold',
+        fontSize: 15,
+        color: Colors.gray[700],
     },
     entrepriseBtn: {
         flexDirection: 'row',

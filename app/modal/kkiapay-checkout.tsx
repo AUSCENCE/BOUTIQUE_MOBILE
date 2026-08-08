@@ -3,6 +3,7 @@ import { KkiapayWebView } from '@/components/paiement/KkiapayWebView';
 import { Colors } from '@/constants/Colors';
 import { showSaleSuccess } from '@/services/checkoutSuccess';
 import factureService from '@/services/factureService';
+import { useAuthStore } from '@/store/authStore';
 import { useCartStore } from '@/store/cartStore';
 import { useAppTheme, useThemeStore } from '@/store/themeStore';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,7 +12,9 @@ import React, { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-const KKIAPAY_PUBLIC_KEY = process.env.EXPO_PUBLIC_KKIAPAY_PUBLIC_KEY || '';
+// Sandbox mode is a deployment-level toggle (not per-entreprise data), so it
+// stays env-driven. The public key itself comes from entreprise.settings —
+// see store/authStore.ts — so it can be rotated per-boutique without a release.
 const KKIAPAY_SANDBOX = process.env.EXPO_PUBLIC_KKIAPAY_SANDBOX !== 'false';
 
 type Status = 'widget' | 'verifying' | 'error';
@@ -27,6 +30,7 @@ export default function KkiapayCheckoutModal() {
     const theme = useAppTheme();
     const currency = useThemeStore((s) => s.currency);
     const clearCart = useCartStore((s) => s.clearCart);
+    const kkiapayPublicKey = useAuthStore((s) => s.kkiapayPublicKey);
 
     const [status, setStatus] = useState<Status>('widget');
     const [errorMessage, setErrorMessage] = useState('');
@@ -72,7 +76,7 @@ export default function KkiapayCheckoutModal() {
         }
     };
 
-    if (!KKIAPAY_PUBLIC_KEY) {
+    if (!kkiapayPublicKey) {
         return (
             <SafeAreaView style={styles.container} edges={['bottom']}>
                 <View style={styles.center}>
@@ -94,7 +98,7 @@ export default function KkiapayCheckoutModal() {
                 <KkiapayWebView
                     key={widgetKey}
                     amount={amount}
-                    publicKey={KKIAPAY_PUBLIC_KEY}
+                    publicKey={kkiapayPublicKey}
                     sandbox={KKIAPAY_SANDBOX}
                     phone={telephone}
                     email={email}

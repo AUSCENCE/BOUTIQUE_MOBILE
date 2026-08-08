@@ -1,0 +1,29 @@
+image: node:20-alpine
+
+stages:
+  - test
+  # - build (à décommenter pour l'export APK/AAB via eas ou fastlane)
+
+test:
+  stage: test
+  before_script:
+    - npm ci
+  script:
+    - npm run lint || echo "Lint optionnel"
+    # - npm test (à décommenter si vous avez des tests configurés)
+  cache:
+    key: npm-cache-$CI_COMMIT_REF_SLUG
+    paths:
+      - .npm/
+
+# Exemple de build Expo EAS (si utilisé)
+# build_android:
+#   stage: build
+#   image: node:20-bullseye
+#   before_script:
+#     - npm install -g eas-cli
+#     - npm ci
+#   script:
+#     - eas build --platform android --profile preview --non-interactive
+#   only:
+#     - develop

@@ -1,7 +1,22 @@
 import { useAuthStore } from '@/store/authStore';
 import axios from 'axios';
+import Constants from 'expo-constants';
 
-const BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://192.168.219.41:8000/api';
+// In dev, derive the backend host from Metro's own LAN address (Expo sets
+// `hostUri` to whatever IP the phone actually used to reach the dev server)
+// instead of a hand-maintained .env value — the dev machine's Wi-Fi IP can
+// change (DHCP) and a stale EXPO_PUBLIC_API_URL silently breaks every request
+// until someone notices and edits + restarts. Production builds have no
+// hostUri and always use EXPO_PUBLIC_API_URL as configured.
+function resolveBaseUrl(): string {
+    const host = Constants.expoConfig?.hostUri?.split(':')[0];
+    if (__DEV__ && host) {
+        return `http://${host}:8000/api`;
+    }
+    return process.env.EXPO_PUBLIC_API_URL || 'http://192.168.219.41:8000/api';
+}
+
+export const BASE_URL = resolveBaseUrl();
 
 export const api = axios.create({
     baseURL: BASE_URL,

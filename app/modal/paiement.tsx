@@ -3,6 +3,7 @@ import { Colors } from '@/constants/Colors';
 import { showSaleSuccess } from '@/services/checkoutSuccess';
 import factureService from '@/services/factureService';
 import saleService from '@/services/saleService';
+import { useAuthStore } from '@/store/authStore';
 import { useCartStore } from '@/store/cartStore';
 import { useAppTheme, useThemeStore } from '@/store/themeStore';
 import { Ionicons } from '@expo/vector-icons';
@@ -20,8 +21,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 type ModePaiement = 'especes' | 'kkiapay';
-
-const KKIAPAY_CONFIGURED = !!process.env.EXPO_PUBLIC_KKIAPAY_PUBLIC_KEY;
 
 const MODES: { label: string; value: ModePaiement; icon: string }[] = [
     { label: 'Espèces', value: 'especes', icon: '💵' },
@@ -62,6 +61,8 @@ export default function PaiementModal() {
     const monnaie = getMonnaie();
     const theme = useAppTheme();
     const currency = useThemeStore(s => s.currency);
+    const kkiapayPublicKey = useAuthStore(s => s.kkiapayPublicKey);
+    const KKIAPAY_CONFIGURED = !!kkiapayPublicKey;
 
     const handleValider = async () => {
         if (!saleResult && modePaiement === 'especes' && montantRecu < total) {
