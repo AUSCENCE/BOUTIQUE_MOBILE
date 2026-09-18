@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "BOUTIQUE_MOBILE",
+    "name": "GPp Caisse",
     "slug": "BOUTIQUE_MOBILE",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -8,9 +8,19 @@
     "scheme": "boutiquemobile",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.auxmaxtech.gpp",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
+      "package": "com.auxmaxtech.gpp",
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -29,13 +39,17 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Autoriser l'accès à la caméra pour scanner les codes QR et codes-barres."
+          "cameraPermission": "Autoriser l'accès à la caméra pour scanner les codes QR et codes-barres.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Autoriser l'accès à la position pour vérifier que vous pointez bien depuis un périmètre autorisé de l'entreprise."
+          "locationWhenInUsePermission": "Autoriser l'accès à la position pour vérifier que vous pointez bien depuis un périmètre autorisé de l'entreprise.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false
         }
       ],
       [

@@ -1,0 +1,34 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "ios": {
+        "simulator": true
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://gppapi-dev.auxmaxtech.com/api",
+        "EXPO_PUBLIC_KKIAPAY_SANDBOX": "true"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://gppapi.auxmaxtech.com/api",
+        "EXPO_PUBLIC_KKIAPAY_SANDBOX": "false"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}
