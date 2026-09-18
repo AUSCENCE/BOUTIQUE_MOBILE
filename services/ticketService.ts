@@ -2,9 +2,7 @@ import { useAuthStore } from '@/store/authStore';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
-import { api } from './api';
-
-const BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://192.168.219.41:8000/api';
+import { api, BASE_URL } from './api';
 
 const ticketService = {
     /**
@@ -19,10 +17,17 @@ const ticketService = {
             return;
         }
 
-        const token = useAuthStore.getState().token;
+        // downloadAsync ne passe pas par l'instance axios : ses en-têtes (token +
+        // entreprise courante, exigée par `entreprise.selected`) sont à reposer ici.
+        const { token, currentEntrepriseId } = useAuthStore.getState();
+        // Accept JSON : en cas de refus, Laravel répond 401/403 au lieu de rediriger.
+        const headers: Record<string, string> = { Accept: 'application/json' };
+        if (token) headers.Authorization = `Bearer ${token}`;
+        if (currentEntrepriseId) headers['X-Entreprise-Id'] = String(currentEntrepriseId);
+
         const fileUri = `${FileSystem.cacheDirectory}ticket_${commandeId}.pdf`;
         const result = await FileSystem.downloadAsync(`${BASE_URL}/commandes/${commandeId}/ticket-pdf`, fileUri, {
-            headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+            headers,
         });
 
         if (result.status !== 200) {

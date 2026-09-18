@@ -5,7 +5,7 @@ import { showSaleSuccess } from '@/services/checkoutSuccess';
 import factureService from '@/services/factureService';
 import { useAuthStore } from '@/store/authStore';
 import { useCartStore } from '@/store/cartStore';
-import { useAppTheme, useThemeStore } from '@/store/themeStore';
+import { useAppTheme } from '@/store/themeStore';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
@@ -28,7 +28,6 @@ export default function KkiapayCheckoutModal() {
         email?: string;
     }>();
     const theme = useAppTheme();
-    const currency = useThemeStore((s) => s.currency);
     const clearCart = useCartStore((s) => s.clearCart);
     const kkiapayPublicKey = useAuthStore((s) => s.kkiapayPublicKey);
 

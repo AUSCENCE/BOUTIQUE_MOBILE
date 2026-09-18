@@ -1,4 +1,5 @@
 import { Colors } from '@/constants/Colors';
+import { BASE_URL } from '@/services/api';
 import authService from '@/services/authService';
 import { useAuthStore } from '@/store/authStore';
 import { useThemeStore } from '@/store/themeStore';
@@ -143,8 +144,15 @@ export default function ParametresScreen() {
                     <SettingRow
                         icon="wifi-outline"
                         label="Adresse serveur API"
-                        value="http://192.168.1.1:8000"
-                        onPress={() => Alert.alert('API', 'Configurez l\'URL de l\'API dans .env')}
+                        value={BASE_URL}
+                        onPress={() =>
+                            Alert.alert(
+                                'Serveur API',
+                                __DEV__
+                                    ? `${BASE_URL}\n\nEn développement, déduite de l'adresse du serveur Expo.`
+                                    : `${BASE_URL}\n\nFixée à la compilation de l'application (EXPO_PUBLIC_API_URL).`
+                            )
+                        }
                     />
                     <View style={styles.divider} />
                     <SettingRow

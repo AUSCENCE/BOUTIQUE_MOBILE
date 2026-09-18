@@ -11,6 +11,7 @@ import {
     ActivityIndicator,
     Alert,
     FlatList,
+    Platform,
     RefreshControl,
     StyleSheet,
     Text,
@@ -65,7 +66,7 @@ export default function CommandesScreen() {
     const handleValider = (commande: any) => {
         Alert.alert(
             'Valider la commande',
-            `Confirmer la validation de ${commande.reference} ? Le stock sera décompté.`,
+            `Confirmer la validation de ${commande.code} ? Le stock sera décompté.`,
             [
                 { text: 'Annuler', style: 'cancel' },
                 {
@@ -83,39 +84,37 @@ export default function CommandesScreen() {
         );
     };
 
+    const livrer = async (commande: any, receptionnaire: string) => {
+        try {
+            await saleService.livrer(commande.id, receptionnaire);
+            queryClient.invalidateQueries({ queryKey: ['commandes'] });
+        } catch (e: any) {
+            Alert.alert('Erreur', e.message || 'Impossible de livrer la commande.');
+        }
+    };
+
     const handleLivrer = (commande: any) => {
-        Alert.prompt
-            ? Alert.prompt(
+        // Alert.prompt existe aussi sur Android mais n'y affiche rien : tester la
+        // plateforme, pas la présence de la fonction.
+        if (Platform.OS === 'ios') {
+            Alert.prompt(
                 'Livraison',
-                `Nom du réceptionnaire pour ${commande.reference} :`,
-                async (nom: string) => {
-                    if (!nom?.trim()) return;
-                    try {
-                        await saleService.livrer(commande.id, nom.trim());
-                        queryClient.invalidateQueries({ queryKey: ['commandes'] });
-                    } catch {
-                        Alert.alert('Erreur', 'Impossible de livrer la commande.');
-                    }
+                `Nom du réceptionnaire pour ${commande.code} :`,
+                (nom: string) => {
+                    if (nom?.trim()) livrer(commande, nom.trim());
                 }
-            )
-            : Alert.alert(
-                'Marquer comme livrée',
-                `Confirmer la livraison de ${commande.reference} ?`,
-                [
-                    { text: 'Annuler', style: 'cancel' },
-                    {
-                        text: 'Confirmer',
-                        onPress: async () => {
-                            try {
-                                await saleService.livrer(commande.id, 'Client');
-                                queryClient.invalidateQueries({ queryKey: ['commandes'] });
-                            } catch {
-                                Alert.alert('Erreur', 'Impossible de livrer la commande.');
-                            }
-                        },
-                    },
-                ]
             );
+            return;
+        }
+
+        Alert.alert(
+            'Marquer comme livrée',
+            `Confirmer la livraison de ${commande.code} ?`,
+            [
+                { text: 'Annuler', style: 'cancel' },
+                { text: 'Confirmer', onPress: () => livrer(commande, 'Client') },
+            ]
+        );
     };
 
     return (
@@ -159,7 +158,7 @@ export default function CommandesScreen() {
                     renderItem={({ item }) => (
                         <View style={styles.card}>
                             <View style={styles.cardTop}>
-                                <Text style={styles.ref}>{item.reference}</Text>
+                                <Text style={styles.ref}>{item.code}</Text>
                                 {statutBadge(item.statut)}
                             </View>
                             {item.client && (

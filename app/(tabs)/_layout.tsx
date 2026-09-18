@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Tabs, router } from 'expo-router';
 import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 function TabBadge({ count }: { count: number }) {
   if (count === 0) return null;
@@ -33,6 +34,9 @@ function TabBadge({ count }: { count: number }) {
 
 export default function TabLayout() {
   const itemCount = useCartStore((s) => s.getItemCount());
+  // Hauteur fixée à la main : sans l'encart bas, la barre passe sous la barre de
+  // navigation système en edge-to-edge (Android à 3 boutons, iPhone sans bouton).
+  const insets = useSafeAreaInsets();
 
   return (
     <Tabs
@@ -43,9 +47,9 @@ export default function TabLayout() {
           backgroundColor: '#ffffff',
           borderTopWidth: 1,
           borderTopColor: '#e4e7ec',
-          paddingBottom: 8,
+          paddingBottom: 8 + insets.bottom,
           paddingTop: 6,
-          height: 65,
+          height: 65 + insets.bottom,
         },
         tabBarLabelStyle: {
           fontFamily: 'Outfit_500Medium',

@@ -76,7 +76,7 @@ export default function SelectEntrepriseModal() {
             await authService.acceptInvitation(invitation.id);
             await loadAll();
             Alert.alert('Invitation acceptée', `Vous avez rejoint "${invitation.nom}".`);
-        } catch (e: any) {
+        } catch {
             Alert.alert('Erreur', "Impossible d'accepter cette invitation.");
         } finally {
             setInvitationActionId(null);
@@ -97,7 +97,7 @@ export default function SelectEntrepriseModal() {
                         try {
                             await authService.declineInvitation(invitation.id);
                             setInvitations((prev) => prev.filter((i) => i.id !== invitation.id));
-                        } catch (e: any) {
+                        } catch {
                             Alert.alert('Erreur', "Impossible de refuser cette invitation.");
                         } finally {
                             setInvitationActionId(null);
@@ -114,7 +114,7 @@ export default function SelectEntrepriseModal() {
                 <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
                     <Ionicons name="close" size={28} color="#333" />
                 </TouchableOpacity>
-                <Text style={styles.title}>Changer d'entreprise</Text>
+                <Text style={styles.title}>Changer d&apos;entreprise</Text>
                 <View style={styles.iconBtn} />
             </View>
 

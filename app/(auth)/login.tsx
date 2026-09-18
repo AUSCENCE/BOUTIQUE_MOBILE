@@ -87,7 +87,7 @@ export default function LoginScreen() {
             }
 
             router.replace('/(tabs)');
-        } catch (err: any) {
+        } catch {
             Alert.alert('Erreur', 'Impossible de sélectionner l\'entreprise.');
         } finally {
             setLoading(false);

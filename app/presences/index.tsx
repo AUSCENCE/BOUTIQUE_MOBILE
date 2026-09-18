@@ -73,7 +73,7 @@ export default function PresencesScreen() {
         [perimetresData]
     );
 
-    const presences: Presence[] = data ?? [];
+    const presences: Presence[] = useMemo(() => data ?? [], [data]);
 
     // Ne fait sens qu'en vue "mes présences" (seule vue scopée à l'utilisateur courant).
     const alreadyPointedToday = useMemo(
