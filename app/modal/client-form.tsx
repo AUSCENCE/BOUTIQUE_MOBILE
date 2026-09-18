@@ -1,9 +1,9 @@
 import { Button } from '@/components/ui/Button';
 import { Colors } from '@/constants/Colors';
 import clientService from '@/services/clientService';
+import typeClientService from '@/services/typeClientService';
 import { useAppTheme } from '@/store/themeStore';
-import { Ionicons } from '@expo/vector-icons';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
@@ -13,6 +13,7 @@ import {
     StyleSheet,
     Text,
     TextInput,
+    TouchableOpacity,
     View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -27,20 +28,30 @@ export default function ClientFormModal() {
     const [telephone, setTelephone] = useState('');
     const [email, setEmail] = useState('');
     const [adresse, setAdresse] = useState('');
+    const [typeClientId, setTypeClientId] = useState<number | null>(null);
     const [loading, setLoading] = useState(false);
     const [loadingInitial, setLoadingInitial] = useState(isEdit);
+
+    // Le type de client pilote la grille tarifaire appliquée par le backend :
+    // sans lui, le client est facturé au prix de base quoi qu'il arrive.
+    const { data: typesClient } = useQuery({
+        queryKey: ['type_clients'],
+        queryFn: () => typeClientService.list(),
+        retry: false,
+        staleTime: 5 * 60_000,
+    });
 
     useEffect(() => {
         if (!isEdit) return;
         clientService.show(id!)
-            .then((r: any) => {
-                const client = r.datas ?? r.data ?? r;
+            .then((client) => {
                 setNom(client.nom ?? '');
                 setTelephone(client.telephone ?? '');
                 setEmail(client.email ?? '');
                 setAdresse(client.adresse ?? '');
+                setTypeClientId(client.type_client_id ?? null);
             })
-            .catch(() => Alert.alert('Erreur', 'Impossible de charger ce client.'))
+            .catch((e: any) => Alert.alert('Erreur', e.message || 'Impossible de charger ce client.'))
             .finally(() => setLoadingInitial(false));
     }, [id, isEdit]);
 
@@ -56,6 +67,7 @@ export default function ClientFormModal() {
                 telephone: telephone.trim(),
                 email: email.trim() || undefined,
                 adresse: adresse.trim() || undefined,
+                type_client_id: typeClientId,
             };
             if (isEdit) {
                 await clientService.update(id!, payload);
@@ -66,7 +78,9 @@ export default function ClientFormModal() {
             queryClient.invalidateQueries({ queryKey: ['clients'] });
             router.back();
         } catch (e: any) {
-            Alert.alert('Erreur', e.response?.data?.message || "L'enregistrement a échoué.");
+            // `unwrap()` remonte ici le message métier du backend (téléphone déjà
+            // utilisé, par exemple). L'écran reste ouvert : la saisie n'est pas perdue.
+            Alert.alert('Enregistrement impossible', e.message || "L'enregistrement a échoué.");
         } finally {
             setLoading(false);
         }
@@ -132,6 +146,48 @@ export default function ClientFormModal() {
                     />
                 </View>
 
+                {(typesClient ?? []).length > 0 && (
+                    <View style={styles.field}>
+                        <Text style={styles.label}>Type de client</Text>
+                        <Text style={styles.hint}>Détermine la grille tarifaire appliquée à ses achats.</Text>
+                        <View style={styles.chips}>
+                            <TouchableOpacity
+                                style={[
+                                    styles.chip,
+                                    typeClientId === null && { borderColor: theme.brand[500], backgroundColor: theme.brand[50] },
+                                ]}
+                                onPress={() => setTypeClientId(null)}
+                            >
+                                <Text
+                                    style={[
+                                        styles.chipText,
+                                        typeClientId === null && { color: theme.brand[600] },
+                                    ]}
+                                >
+                                    Aucun
+                                </Text>
+                            </TouchableOpacity>
+                            {(typesClient ?? []).map((t) => {
+                                const actif = typeClientId === t.id;
+                                return (
+                                    <TouchableOpacity
+                                        key={t.id}
+                                        style={[
+                                            styles.chip,
+                                            actif && { borderColor: theme.brand[500], backgroundColor: theme.brand[50] },
+                                        ]}
+                                        onPress={() => setTypeClientId(t.id)}
+                                    >
+                                        <Text style={[styles.chipText, actif && { color: theme.brand[600] }]}>
+                                            {t.nom}
+                                        </Text>
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </View>
+                    </View>
+                )}
+
                 <Button
                     title={isEdit ? 'Enregistrer les modifications' : 'Créer le client'}
                     onPress={handleSave}
@@ -150,6 +206,17 @@ const styles = StyleSheet.create({
     scroll: { padding: 16, gap: 16 },
     field: { gap: 6 },
     label: { fontFamily: 'Outfit_500Medium', fontSize: 13, color: Colors.gray[600] },
+    hint: { fontFamily: 'Outfit_400Regular', fontSize: 12, color: Colors.gray[400], marginTop: -2 },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    chip: {
+        borderWidth: 1.5,
+        borderColor: Colors.gray[200],
+        backgroundColor: '#fff',
+        borderRadius: 20,
+        paddingHorizontal: 14,
+        paddingVertical: 8,
+    },
+    chipText: { fontFamily: 'Outfit_500Medium', fontSize: 13, color: Colors.gray[600] },
     input: {
         backgroundColor: '#fff',
         borderRadius: 10,

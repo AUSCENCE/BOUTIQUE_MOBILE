@@ -1,3 +1,4 @@
+import { NotificationBell } from '@/components/ui/NotificationBell';
 import { useCartStore } from '@/store/cartStore';
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs, router } from 'expo-router';
@@ -72,9 +73,12 @@ export default function TabLayout() {
             </View>
           ),
           headerRight: () => (
-            <TouchableOpacity style={{ marginRight: 16 }} onPress={() => router.push('/modal/select-entreprise' as any)}>
-              <Ionicons name="storefront-outline" size={22} color="#fff" />
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <NotificationBell />
+              <TouchableOpacity style={{ marginRight: 16 }} onPress={() => router.push('/modal/select-entreprise' as any)}>
+                <Ionicons name="storefront-outline" size={22} color="#fff" />
+              </TouchableOpacity>
+            </View>
           ),
         }}
       />

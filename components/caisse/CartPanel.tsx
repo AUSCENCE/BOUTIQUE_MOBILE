@@ -21,21 +21,9 @@ interface CartPanelProps {
 }
 
 export function CartPanel({ visible, onClose }: CartPanelProps) {
-    const {
-        items,
-        clearCart,
-        getSubtotal,
-        getMontantRemise,
-        getTotal,
-        reduction,
-        reductionManuelle,
-        getItemCount,
-    } = useCartStore();
+    const { items, clearCart, getTotal, getItemCount, clientId, clientNom } = useCartStore();
 
-    const subtotal = getSubtotal();
-    const remise = getMontantRemise();
     const total = getTotal();
-    const hasReduction = remise > 0;
     const theme = useAppTheme();
     const currency = useThemeStore(s => s.currency);
 
@@ -81,26 +69,6 @@ export function CartPanel({ visible, onClose }: CartPanelProps) {
 
                         {/* Summary */}
                         <View style={styles.summary}>
-                            <View style={styles.summaryRow}>
-                                <Text style={styles.summaryLabel}>Sous-total</Text>
-                                <Text style={styles.summaryValue}>
-                                    {subtotal.toLocaleString('fr-FR')} {currency}
-                                </Text>
-                            </View>
-
-                            {hasReduction && (
-                                <View style={styles.summaryRow}>
-                                    <Text style={[styles.summaryLabel, { color: Colors.success[600] }]}>
-                                        Réduction
-                                        {reduction ? ` (${reduction.nom})` : ''}
-                                        {reductionManuelle > 0 ? ` -${reductionManuelle}%` : ''}
-                                    </Text>
-                                    <Text style={[styles.summaryValue, { color: Colors.success[600] }]}>
-                                        -{remise.toLocaleString('fr-FR')} {currency}
-                                    </Text>
-                                </View>
-                            )}
-
                             <View style={[styles.summaryRow, styles.totalRow]}>
                                 <Text style={styles.totalLabel}>Total</Text>
                                 <Text style={[styles.totalValue, { color: theme.brand[500] }]}>
@@ -108,22 +76,30 @@ export function CartPanel({ visible, onClose }: CartPanelProps) {
                                 </Text>
                             </View>
 
+                            {/* Le pricing engine du backend peut appliquer une grille tarifaire
+                                propre au type de client : le total ci-dessus reste une estimation. */}
+                            {clientId ? (
+                                <Text style={styles.tarifNote}>
+                                    Tarif « {clientNom || 'client enregistré'} » appliqué au moment de l&apos;encaissement.
+                                </Text>
+                            ) : null}
+
                             {/* Actions */}
                             <View style={styles.actions}>
                                 <TouchableOpacity
                                     style={styles.actionBtn}
                                     onPress={() => {
                                         onClose();
-                                        router.push('/modal/reduction');
+                                        router.push('/modal/client-picker' as any);
                                     }}
                                 >
                                     <Ionicons
-                                        name="pricetag-outline"
+                                        name="person-outline"
                                         size={18}
-                                        color={Colors.warning[600]}
+                                        color={Colors.gray[600]}
                                     />
-                                    <Text style={[styles.actionText, { color: Colors.warning[600] }]}>
-                                        Réduction
+                                    <Text style={[styles.actionText, { color: Colors.gray[600] }]}>
+                                        {clientId ? 'Changer de client' : 'Associer un client'}
                                     </Text>
                                 </TouchableOpacity>
 
@@ -205,15 +181,12 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         alignItems: 'center',
     },
-    summaryLabel: {
+    tarifNote: {
         fontFamily: 'Outfit_400Regular',
-        fontSize: 14,
-        color: Colors.gray[600],
-    },
-    summaryValue: {
-        fontFamily: 'Outfit_500Medium',
-        fontSize: 14,
-        color: Colors.gray[700],
+        fontSize: 12,
+        color: Colors.gray[500],
+        marginTop: -2,
+        marginBottom: 4,
     },
     totalRow: {
         paddingTop: 8,

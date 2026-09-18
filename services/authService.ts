@@ -55,6 +55,22 @@ const authService = {
         return response.data?.datas ?? response.data;
     },
 
+    /**
+     * GET /user/roles → permissions de l'utilisateur **pour une entreprise donnée**.
+     *
+     * Le backend renvoie un tableau `entreprises[]`, chacune avec sa propre liste
+     * de permissions ; un owner ou le créateur de l'entreprise reçoit déjà la
+     * liste complète (UserController::getRoles), donc rien à traiter à part.
+     * Renvoie un tableau vide si l'entreprise n'est pas dans la réponse — le
+     * gating masque alors les actions au lieu de les autoriser par défaut.
+     */
+    async getPermissions(entrepriseId: number): Promise<string[]> {
+        const response = await api.get('/user/roles');
+        const datas = response.data?.datas ?? response.data;
+        const entreprise = (datas?.entreprises ?? []).find((e: any) => e.id === entrepriseId);
+        return entreprise?.permissions ?? [];
+    },
+
     /** GET /invitations — invitations en attente pour l'utilisateur connecté */
     async getMyInvitations() {
         const response = await api.get('/invitations');

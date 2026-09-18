@@ -1,11 +1,16 @@
 import { create } from 'zustand';
-import { CartItem, Reduction, Reference, Taille } from '../types';
+import { CartItem, Client, Reference, Taille } from '../types';
 import { toNumber } from '../utils/money';
 
 interface CartStore {
     items: CartItem[];
-    reduction: Reduction | null;
-    reductionManuelle: number;
+    /**
+     * Client enregistré rattaché à la vente (ULID). Envoyé comme `client_id` :
+     * le backend s'en sert pour appliquer la grille tarifaire du `type_client`
+     * (CommandeTools::addLines) — ce n'est donc pas qu'un libellé.
+     */
+    clientId: string | null;
+    /** Nom libre, utilisé quand la vente est faite au comptoir sans client enregistré. */
     clientNom: string;
     modePaiement: 'especes' | 'kkiapay';
     montantRecu: number;
@@ -16,8 +21,7 @@ interface CartStore {
     removeItem: (referenceId: number, tailleId?: number | null) => void;
     updateQuantite: (referenceId: number, quantite: number, tailleId?: number | null) => void;
     clearCart: () => void;
-    applyReduction: (reduction: Reduction | null) => void;
-    setReductionManuelle: (pct: number) => void;
+    setClient: (client: Client | null) => void;
     setClientNom: (nom: string) => void;
     setModePaiement: (mode: CartStore['modePaiement']) => void;
     setMontantRecu: (montant: number) => void;
@@ -25,7 +29,11 @@ interface CartStore {
 
     // Computed
     getSubtotal: () => number;
-    getMontantRemise: () => number;
+    /**
+     * Estimation locale uniquement. Le montant qui fait foi est celui renvoyé
+     * par le serveur après création de la vente : le pricing engine peut appliquer
+     * une grille tarifaire (taille / type de client) que le mobile ne connaît pas.
+     */
     getTotal: () => number;
     getMonnaie: () => number;
     getItemCount: () => number;
@@ -37,8 +45,7 @@ const itemKeyFromItem = (i: CartItem) => itemKey(i.reference_id, i.taille_id);
 
 export const useCartStore = create<CartStore>((set, get) => ({
     items: [],
-    reduction: null,
-    reductionManuelle: 0,
+    clientId: null,
     clientNom: '',
     modePaiement: 'especes',
     montantRecu: 0,
@@ -103,8 +110,7 @@ export const useCartStore = create<CartStore>((set, get) => ({
     clearCart: () => {
         set({
             items: [],
-            reduction: null,
-            reductionManuelle: 0,
+            clientId: null,
             clientNom: '',
             montantRecu: 0,
             modePaiement: 'especes',
@@ -112,8 +118,12 @@ export const useCartStore = create<CartStore>((set, get) => ({
         });
     },
 
-    applyReduction: (reduction) => set({ reduction }),
-    setReductionManuelle: (pct) => set({ reductionManuelle: pct }),
+    setClient: (client) =>
+        set({
+            clientId: client?.id ?? null,
+            clientNom: client?.nom ?? '',
+            telephone: client?.telephone ?? '',
+        }),
     setClientNom: (nom) => set({ clientNom: nom }),
     setModePaiement: (mode) => set({ modePaiement: mode }),
     setMontantRecu: (montant) => set({ montantRecu: montant }),
@@ -126,22 +136,8 @@ export const useCartStore = create<CartStore>((set, get) => ({
         );
     },
 
-    getMontantRemise: () => {
-        const subtotal = get().getSubtotal();
-        const { reduction, reductionManuelle } = get();
-        let remisePct = reductionManuelle;
-        if (reduction) {
-            if (reduction.type === 'pourcentage') {
-                remisePct += toNumber(reduction.valeur);
-            } else {
-                return toNumber(reduction.valeur) + (subtotal * reductionManuelle) / 100;
-            }
-        }
-        return (subtotal * remisePct) / 100;
-    },
-
     getTotal: () => {
-        return Math.max(0, get().getSubtotal() - get().getMontantRemise());
+        return get().getSubtotal();
     },
 
     getMonnaie: () => {

@@ -79,25 +79,55 @@ describe('CartStore', () => {
         expect(useCartStore.getState().items.length).toBe(0);
     });
 
-    it('should calculate discounts correctly', () => {
-        useCartStore.getState().addItem(mockReference); // subtotal 5000
+    // Le panier n'applique plus aucune remise : une réduction se demande après
+    // la vente (workflow `reductions` du backend, validé par un responsable).
+    // Le total doit donc rester strictement égal au sous-total.
+    it('should never discount the total — the cart total equals the subtotal', () => {
+        useCartStore.getState().addItem(mockReference);
+        useCartStore.getState().addItem(mockReference2);
 
-        // 10% manual discount
-        useCartStore.getState().setReductionManuelle(10);
+        const state = useCartStore.getState();
+        expect(state.getTotal()).toBe(state.getSubtotal());
+        expect(state.getTotal()).toBe(10000);
+    });
 
-        expect(useCartStore.getState().getMontantRemise()).toBe(500); // 10% of 5000
-        expect(useCartStore.getState().getTotal()).toBe(4500);
+    it('should attach a registered client (id drives server-side pricing)', () => {
+        useCartStore.getState().setClient({
+            id: '01HZX9YABCDEF',
+            nom: 'Awa Traoré',
+            telephone: '90000000',
+            type_client_id: 2,
+        });
+
+        const state = useCartStore.getState();
+        expect(state.clientId).toBe('01HZX9YABCDEF');
+        expect(state.clientNom).toBe('Awa Traoré');
+        expect(state.telephone).toBe('90000000');
+    });
+
+    it('should fall back to a walk-in sale when the client is cleared', () => {
+        useCartStore.getState().setClient({
+            id: '01HZX9YABCDEF',
+            nom: 'Awa Traoré',
+            telephone: '90000000',
+        });
+        useCartStore.getState().setClient(null);
+
+        const state = useCartStore.getState();
+        expect(state.clientId).toBeNull();
+        expect(state.clientNom).toBe('');
     });
 
     it('should clear everything when clearCart is called', () => {
         useCartStore.getState().addItem(mockReference);
-        useCartStore.getState().setClientNom('Bob');
+        useCartStore.getState().setClient({ id: '01HZX9', nom: 'Bob', telephone: '90000000' });
         useCartStore.getState().setModePaiement('kkiapay');
 
         useCartStore.getState().clearCart();
 
         const state = useCartStore.getState();
         expect(state.items.length).toBe(0);
+        expect(state.clientId).toBeNull();
         expect(state.clientNom).toBe('');
         expect(state.modePaiement).toBe('especes');
     });

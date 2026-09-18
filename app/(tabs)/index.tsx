@@ -1,14 +1,15 @@
 import { CartPanel } from '@/components/caisse/CartPanel';
 import { ProductCard } from '@/components/caisse/ProductCard';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { Colors } from '@/constants/Colors';
 import referenceService from '@/services/referenceService';
 import { useCartStore } from '@/store/cartStore';
-import { useAppTheme, useThemeStore } from '@/store/themeStore';
+import { useAppTheme } from '@/store/themeStore';
 import { Reference, Taille } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -23,36 +24,54 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function CaisseScreen() {
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [cartOpen, setCartOpen] = useState(false);
-  const { addItem, getItemCount } = useCartStore();
+  const addItem = useCartStore((s) => s.addItem);
+  const itemCount = useCartStore((s) => s.getItemCount());
+  const clientId = useCartStore((s) => s.clientId);
+  const clientNom = useCartStore((s) => s.clientNom);
   const theme = useAppTheme();
-  const currency = useThemeStore(s => s.currency);
 
   // Size picker state
   const [sizePickerRef, setSizePickerRef] = useState<Reference | null>(null);
 
-  const { data, isLoading, error } = useQuery({
-    queryKey: ['products'],
-    queryFn: () => referenceService.listForEntreprise().then((r: any) => r.datas?.data ?? r.datas ?? r.data ?? r),
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search.trim()), 400);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  // Recherche et pagination **serveur** : le catalogue d'une boutique dépasse
+  // vite les 50 références d'une page, et filtrer en local ne voyait que la
+  // première page — un article au-delà était introuvable depuis la caisse.
+  const {
+    data,
+    isLoading,
+    error,
+    refetch,
+    isRefetching,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
+    queryKey: ['products', debouncedSearch],
+    queryFn: ({ pageParam }) =>
+      referenceService
+        .listForEntreprise(pageParam, debouncedSearch || undefined)
+        .then((r: any) => r.datas ?? r.data ?? r),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage: any) => {
+      const current = lastPage?.current_page ?? 1;
+      const last = lastPage?.last_page ?? 1;
+      return current < last ? current + 1 : undefined;
+    },
+    placeholderData: keepPreviousData,
     retry: 1,
   });
 
-  const products: Reference[] = data ?? [];
-
-  const filtered = useMemo(() => {
-    if (!search.trim()) return products;
-    const q = search.toLowerCase();
-    return products.filter(
-      (p) =>
-        p.produit?.name?.toLowerCase().includes(q) ||
-        p.produit?.categorie?.name?.toLowerCase().includes(q) ||
-        p.marque?.name?.toLowerCase().includes(q) ||
-        p.modele?.toLowerCase().includes(q) ||
-        p.reference?.toLowerCase().includes(q)
-    );
-  }, [products, search]);
-
-  const itemCount = getItemCount();
+  const products: Reference[] = useMemo(
+    () => (data?.pages ?? []).flatMap((page: any) => page?.data ?? []),
+    [data]
+  );
 
   const handleProductPress = (product: Reference) => {
     const tailles: Taille[] = product.pivot?.tailles ?? [];
@@ -74,6 +93,27 @@ export default function CaisseScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
+      {/* Client rattaché à la vente : détermine la grille tarifaire côté serveur */}
+      <TouchableOpacity
+        style={styles.clientBar}
+        onPress={() => router.push('/modal/client-picker' as any)}
+        activeOpacity={0.7}
+      >
+        <Ionicons
+          name={clientId ? 'person' : 'person-outline'}
+          size={16}
+          color={clientId ? theme.brand[500] : Colors.gray[400]}
+        />
+        <Text style={styles.clientBarLabel}>Client</Text>
+        <Text
+          style={[styles.clientBarValue, clientId ? { color: theme.brand[600] } : null]}
+          numberOfLines={1}
+        >
+          {clientId ? clientNom || 'Client enregistré' : 'Comptoir'}
+        </Text>
+        <Ionicons name="chevron-forward" size={16} color={Colors.gray[400]} />
+      </TouchableOpacity>
+
       {/* Search Bar */}
       <View style={styles.searchRow}>
         <View style={styles.searchInput}>
@@ -118,8 +158,19 @@ export default function CaisseScreen() {
         </View>
       ) : (
         <FlatList
-          data={filtered}
+          data={products}
           keyExtractor={(item) => item.id.toString()}
+          refreshing={isRefetching}
+          onRefresh={refetch}
+          onEndReached={() => {
+            if (hasNextPage && !isFetchingNextPage) fetchNextPage();
+          }}
+          onEndReachedThreshold={0.4}
+          ListFooterComponent={
+            isFetchingNextPage ? (
+              <ActivityIndicator style={styles.footerLoader} size="small" color={theme.brand[500]} />
+            ) : null
+          }
           renderItem={({ item }) => (
             <ProductCard
               product={item}
@@ -128,10 +179,15 @@ export default function CaisseScreen() {
           )}
           contentContainerStyle={styles.listContent}
           ListEmptyComponent={() => (
-            <View style={styles.center}>
-              <Ionicons name="search" size={48} color={Colors.gray[300]} />
-              <Text style={styles.emptyText}>Aucun produit trouvé</Text>
-            </View>
+            <EmptyState
+              icon="search"
+              title="Aucun produit trouvé"
+              hint={
+                debouncedSearch
+                  ? `Aucune référence ne correspond à « ${debouncedSearch} ».`
+                  : "Le catalogue de cette entreprise est vide."
+              }
+            />
           )}
           showsVerticalScrollIndicator={false}
         />
@@ -217,6 +273,27 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.gray[50],
   },
+  clientBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#fff',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.gray[100],
+  },
+  clientBarLabel: {
+    fontFamily: 'Outfit_400Regular',
+    fontSize: 13,
+    color: Colors.gray[500],
+  },
+  clientBarValue: {
+    flex: 1,
+    fontFamily: 'Outfit_600SemiBold',
+    fontSize: 14,
+    color: Colors.gray[700],
+  },
   searchRow: {
     flexDirection: 'row',
     gap: 10,
@@ -253,6 +330,7 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 100,
   },
+  footerLoader: { paddingVertical: 16 },
   center: {
     flex: 1,
     alignItems: 'center',
@@ -264,11 +342,6 @@ const styles = StyleSheet.create({
     fontFamily: 'Outfit_400Regular',
     fontSize: 14,
     color: Colors.gray[500],
-  },
-  emptyText: {
-    fontFamily: 'Outfit_400Regular',
-    fontSize: 15,
-    color: Colors.gray[400],
   },
   fab: {
     position: 'absolute',

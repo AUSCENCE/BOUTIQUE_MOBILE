@@ -38,10 +38,39 @@ describe('AuthStore', () => {
         expect(state.currentEntrepriseNom).toBe('Boutique B');
     });
 
+    it('should expose the permissions of the current entreprise', () => {
+        useAuthStore.getState().setPermissions(['index-commandes', 'update-commandes']);
+
+        const state = useAuthStore.getState();
+        expect(state.hasPermission('update-commandes')).toBe(true);
+        expect(state.hasPermission('destroy-commandes')).toBe(false);
+    });
+
+    // Les permissions sont propres à une entreprise : les garder en changeant de
+    // tenant afficherait, l'espace d'un instant, des actions non autorisées.
+    it('should drop permissions when switching entreprise', () => {
+        useAuthStore.getState().setContext('fake-token', 5, 'Boutique A');
+        useAuthStore.getState().setPermissions(['update-commandes']);
+
+        useAuthStore.getState().setContext('fake-token', 9, 'Boutique B');
+
+        expect(useAuthStore.getState().permissions).toEqual([]);
+    });
+
+    it('should keep permissions when re-selecting the same entreprise', () => {
+        useAuthStore.getState().setContext('fake-token', 5, 'Boutique A');
+        useAuthStore.getState().setPermissions(['update-commandes']);
+
+        useAuthStore.getState().setContext('fake-token', 5, 'Boutique A');
+
+        expect(useAuthStore.getState().permissions).toEqual(['update-commandes']);
+    });
+
     it('should clear data on logout', async () => {
         const mockUser = { id: 1, name: 'x', email: 'x' };
         useAuthStore.getState().setAuth('fake-token', mockUser, []);
         useAuthStore.getState().setContext('fake-token', 5);
+        useAuthStore.getState().setPermissions(['update-commandes']);
 
         await useAuthStore.getState().logout();
 
@@ -49,5 +78,6 @@ describe('AuthStore', () => {
         expect(state.token).toBeNull();
         expect(state.user).toBeNull();
         expect(state.currentEntrepriseId).toBeNull();
+        expect(state.permissions).toEqual([]);
     });
 });

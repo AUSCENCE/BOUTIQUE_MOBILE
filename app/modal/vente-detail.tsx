@@ -1,12 +1,16 @@
-import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { StatutBadge } from '@/components/ui/StatutBadge';
 import { Colors } from '@/constants/Colors';
+import { useCan } from '@/hooks/use-can';
+import reductionService, { eligibiliteReduction } from '@/services/reductionService';
 import saleService from '@/services/saleService';
 import ticketService from '@/services/ticketService';
+import { useAuthStore } from '@/store/authStore';
 import { useAppTheme, useThemeStore } from '@/store/themeStore';
-import { Vente } from '@/types';
+import { Reduction, Vente } from '@/types';
 import { toNumber } from '@/utils/money';
 import { Ionicons } from '@expo/vector-icons';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import {
@@ -30,19 +34,15 @@ function modePaiementLabel(mode?: string) {
     }
 }
 
-function statutBadge(statut: Vente['statut']) {
-    switch (statut) {
-        case 'payee': return <Badge label="Payée" variant="success" />;
-        case 'en_attente': return <Badge label="En attente" variant="warning" />;
-        case 'annulee': return <Badge label="Annulée" variant="error" />;
-    }
-}
-
 export default function VenteDetailModal() {
     const { id } = useLocalSearchParams<{ id: string }>();
     const theme = useAppTheme();
     const currency = useThemeStore(s => s.currency);
+    const queryClient = useQueryClient();
     const [loadingTicket, setLoadingTicket] = useState(false);
+    const userId = useAuthStore((s) => s.user?.id);
+    const peutValider = useCan('update-commandes');
+    const peutRetourner = useCan('store-commandes');
 
     const handleVoirTicket = async () => {
         setLoadingTicket(true);
@@ -64,6 +64,19 @@ export default function VenteDetailModal() {
 
     const vente: Vente = data ?? null;
 
+    const validation = useMutation({
+        mutationFn: ({ reductionId, valider }: { reductionId: number; valider: boolean }) =>
+            reductionService.validate(reductionId, valider),
+        onSuccess: (_res, variables) => {
+            queryClient.invalidateQueries({ queryKey: ['vente', id] });
+            queryClient.invalidateQueries({ queryKey: ['ventes'] });
+            queryClient.invalidateQueries({ queryKey: ['reductions'] });
+            queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+            Alert.alert('Réduction', variables.valider ? 'Réduction validée.' : 'Réduction rejetée.');
+        },
+        onError: (e: any) => Alert.alert('Erreur', e.message || 'Action impossible.'),
+    });
+
     if (isLoading || !vente) {
         return (
             <View style={styles.center}>
@@ -78,20 +91,61 @@ export default function VenteDetailModal() {
             hour: '2-digit', minute: '2-digit',
         });
 
+    const reductions = vente.reductions ?? [];
+    // Commande n'a pas de colonne `remise` : la remise réelle est la somme des
+    // réductions validées, plus les remises portées par les lignes.
+    const remiseAccordee =
+        reductions.filter((r) => r.statut === 'validee').reduce((s, r) => s + toNumber(r.montant), 0) +
+        (vente.lignes ?? []).reduce((s, l) => s + toNumber(l.remise), 0);
+    const montantTotal = toNumber(vente.montant_total ?? vente.total);
+    const eligibilite = eligibiliteReduction(vente);
+
+    /**
+     * Un vendeur peut avoir `update-commandes` sans être pour autant habilité à
+     * valider sa propre demande. Le backend ne fait pas cette distinction — on
+     * la pose ici pour éviter l'auto-validation.
+     */
+    const peutTrancher = (r: Reduction) => peutValider && r.demandeur_id !== userId;
+
+    const confirmerValidation = (r: Reduction, valider: boolean) => {
+        Alert.alert(
+            valider ? 'Valider la réduction' : 'Rejeter la réduction',
+            valider
+                ? `Accorder ${toNumber(r.montant).toLocaleString('fr-FR')} ${currency} de réduction ? Le total de la vente sera diminué d'autant.`
+                : 'Rejeter cette demande de réduction ?',
+            [
+                { text: 'Annuler', style: 'cancel' },
+                {
+                    text: valider ? 'Valider' : 'Rejeter',
+                    style: valider ? 'default' : 'destructive',
+                    onPress: () => validation.mutate({ reductionId: r.id, valider }),
+                },
+            ]
+        );
+    };
+
     return (
         <SafeAreaView style={styles.container} edges={['bottom']}>
             <ScrollView contentContainerStyle={styles.scroll}>
                 {/* Header */}
                 <View style={[styles.headerCard, { backgroundColor: theme.brand[500] }]}>
                     <View style={styles.headerTop}>
-                        <Text style={styles.reference}>{vente.reference}</Text>
-                        {statutBadge(vente.statut)}
+                        <Text style={styles.reference}>{vente.code}</Text>
+                        <StatutBadge statut={vente.statut} />
                     </View>
                     <Text style={styles.date}>{formatDate(vente.date_commande || vente.date || '')}</Text>
                     {vente.client && (
                         <View style={styles.clientRow}>
                             <Ionicons name="person-outline" size={14} color="rgba(255,255,255,0.8)" />
-                            <Text style={styles.client}>{typeof vente.client === 'string' ? vente.client : vente.client.nom || 'Inconnu'}</Text>
+                            <Text style={styles.client}>
+                                {typeof vente.client === 'string' ? vente.client : vente.client.nom || 'Inconnu'}
+                            </Text>
+                        </View>
+                    )}
+                    {vente.user?.name && (
+                        <View style={styles.clientRow}>
+                            <Ionicons name="briefcase-outline" size={14} color="rgba(255,255,255,0.8)" />
+                            <Text style={styles.client}>Vendu par {vente.user.name}</Text>
                         </View>
                     )}
                 </View>
@@ -120,23 +174,27 @@ export default function VenteDetailModal() {
                 {/* Financial Summary */}
                 <View style={styles.card}>
                     <Text style={styles.cardTitle}>Détail financier</Text>
-                    <View style={styles.summaryRow}>
-                        <Text style={styles.label}>Sous-total</Text>
-                        <Text style={styles.value}>
-                            {(toNumber(vente.montant_total ?? vente.total) + toNumber(vente.remise)).toLocaleString('fr-FR')} {currency}
-                        </Text>
-                    </View>
-                    {toNumber(vente.remise) > 0 && (
-                        <View style={styles.summaryRow}>
-                            <Text style={[styles.label, { color: Colors.success[600] }]}>Remise</Text>
-                            <Text style={[styles.value, { color: Colors.success[600] }]}>
-                                -{toNumber(vente.remise).toLocaleString('fr-FR')} {currency}
-                            </Text>
-                        </View>
+                    {remiseAccordee > 0 && (
+                        <>
+                            <View style={styles.summaryRow}>
+                                <Text style={styles.label}>Montant avant réduction</Text>
+                                <Text style={styles.value}>
+                                    {(montantTotal + remiseAccordee).toLocaleString('fr-FR')} {currency}
+                                </Text>
+                            </View>
+                            <View style={styles.summaryRow}>
+                                <Text style={[styles.label, { color: Colors.success[600] }]}>Réduction accordée</Text>
+                                <Text style={[styles.value, { color: Colors.success[600] }]}>
+                                    -{remiseAccordee.toLocaleString('fr-FR')} {currency}
+                                </Text>
+                            </View>
+                        </>
                     )}
                     <View style={[styles.summaryRow, styles.totalRow]}>
-                        <Text style={styles.totalLabel}>Total payé</Text>
-                        <Text style={[styles.totalValue, { color: theme.brand[500] }]}>{toNumber(vente.montant_total ?? vente.total).toLocaleString('fr-FR')} {currency}</Text>
+                        <Text style={styles.totalLabel}>Total</Text>
+                        <Text style={[styles.totalValue, { color: theme.brand[500] }]}>
+                            {montantTotal.toLocaleString('fr-FR')} {currency}
+                        </Text>
                     </View>
                     <View style={styles.divider} />
                     <View style={styles.summaryRow}>
@@ -157,7 +215,97 @@ export default function VenteDetailModal() {
                             </Text>
                         </View>
                     )}
+                    {toNumber(vente.reste_a_payer) > 0 && (
+                        <View style={styles.summaryRow}>
+                            <Text style={[styles.label, { color: Colors.error[600] }]}>Reste à payer</Text>
+                            <Text style={[styles.value, { color: Colors.error[600] }]}>
+                                {toNumber(vente.reste_a_payer).toLocaleString('fr-FR')} {currency}
+                            </Text>
+                        </View>
+                    )}
                 </View>
+
+                {/* Réductions */}
+                <View style={styles.card}>
+                    <Text style={styles.cardTitle}>Réductions</Text>
+
+                    {reductions.length === 0 ? (
+                        <Text style={styles.emptyLine}>Aucune demande de réduction sur cette vente.</Text>
+                    ) : (
+                        reductions.map((r) => (
+                            <View key={r.id} style={styles.reductionRow}>
+                                <View style={styles.reductionHead}>
+                                    <Text style={styles.reductionMontant}>
+                                        -{toNumber(r.montant).toLocaleString('fr-FR')} {currency}
+                                    </Text>
+                                    <StatutBadge statut={r.statut} />
+                                </View>
+                                <Text style={styles.reductionMeta}>
+                                    Demandée par {r.demandeur?.name ?? 'un vendeur'}
+                                    {r.validateur?.name ? ` • tranchée par ${r.validateur.name}` : ''}
+                                </Text>
+                                {r.statut === 'en_attente' && peutTrancher(r) && (
+                                    <View style={styles.reductionActions}>
+                                        <TouchableOpacity
+                                            style={[styles.reductionBtn, { backgroundColor: Colors.success[50] }]}
+                                            onPress={() => confirmerValidation(r, true)}
+                                            disabled={validation.isPending}
+                                        >
+                                            <Ionicons name="checkmark" size={16} color={Colors.success[600]} />
+                                            <Text style={[styles.reductionBtnText, { color: Colors.success[600] }]}>Valider</Text>
+                                        </TouchableOpacity>
+                                        <TouchableOpacity
+                                            style={[styles.reductionBtn, { backgroundColor: Colors.error[50] }]}
+                                            onPress={() => confirmerValidation(r, false)}
+                                            disabled={validation.isPending}
+                                        >
+                                            <Ionicons name="close" size={16} color={Colors.error[600]} />
+                                            <Text style={[styles.reductionBtnText, { color: Colors.error[600] }]}>Rejeter</Text>
+                                        </TouchableOpacity>
+                                    </View>
+                                )}
+                                {r.statut === 'en_attente' && !peutTrancher(r) && (
+                                    <Text style={styles.reductionMeta}>
+                                        {r.demandeur_id === userId
+                                            ? 'En attente de validation par un responsable.'
+                                            : "Vous n'avez pas le droit de trancher cette demande."}
+                                    </Text>
+                                )}
+                            </View>
+                        ))
+                    )}
+
+                    <Button
+                        title="Demander une réduction"
+                        variant="outline"
+                        disabled={!eligibilite.ok}
+                        onPress={() =>
+                            router.push({
+                                // `as any` : les types de routes sont générés par `expo start`,
+                                // ils ignorent les écrans ajoutés depuis. Même idiome que le
+                                // reste de l'app (`/clients/index as any`, etc.).
+                                pathname: '/modal/reduction-request' as any,
+                                params: { id: String(vente.id), montant: String(montantTotal), code: vente.code },
+                            })
+                        }
+                        style={styles.demandeBtn}
+                    />
+                    {/* Les règles du backend sont expliquées ici plutôt qu'après un aller-retour réseau */}
+                    {!eligibilite.ok && <Text style={styles.motif}>{eligibilite.motif}</Text>}
+                </View>
+
+                {peutRetourner && (
+                    <TouchableOpacity
+                        style={styles.retourBtn}
+                        onPress={() =>
+                            router.push({ pathname: '/modal/retour-form' as any, params: { id: String(vente.id) } })
+                        }
+                        activeOpacity={0.85}
+                    >
+                        <Ionicons name="arrow-undo-outline" size={18} color={Colors.gray[700]} />
+                        <Text style={styles.retourBtnText}>Enregistrer un retour</Text>
+                    </TouchableOpacity>
+                )}
 
                 <TouchableOpacity
                     style={[styles.ticketBtn, { backgroundColor: theme.brand[500] }]}
@@ -221,6 +369,43 @@ const styles = StyleSheet.create({
     totalLabel: { fontFamily: 'Outfit_700Bold', fontSize: 15, color: Colors.gray[900] },
     totalValue: { fontFamily: 'Outfit_700Bold', fontSize: 18 },
     divider: { height: 1, backgroundColor: Colors.gray[100], marginVertical: 4 },
+    emptyLine: { fontFamily: 'Outfit_400Regular', fontSize: 13, color: Colors.gray[400] },
+    reductionRow: {
+        borderWidth: 1,
+        borderColor: Colors.gray[200],
+        borderRadius: 10,
+        padding: 10,
+        gap: 4,
+        marginBottom: 8,
+    },
+    reductionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    reductionMontant: { fontFamily: 'Outfit_700Bold', fontSize: 15, color: Colors.gray[800] },
+    reductionMeta: { fontFamily: 'Outfit_400Regular', fontSize: 12, color: Colors.gray[500] },
+    reductionActions: { flexDirection: 'row', gap: 8, marginTop: 6 },
+    reductionBtn: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 4,
+        paddingVertical: 8,
+        borderRadius: 8,
+    },
+    reductionBtnText: { fontFamily: 'Outfit_600SemiBold', fontSize: 13 },
+    demandeBtn: { marginTop: 4 },
+    motif: { fontFamily: 'Outfit_400Regular', fontSize: 12, color: Colors.gray[500], marginTop: 6 },
+    retourBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        paddingVertical: 14,
+        borderRadius: 10,
+        backgroundColor: '#fff',
+        borderWidth: 1,
+        borderColor: Colors.gray[200],
+    },
+    retourBtnText: { fontFamily: 'Outfit_600SemiBold', fontSize: 15, color: Colors.gray[700] },
     ticketBtn: {
         flexDirection: 'row',
         alignItems: 'center',

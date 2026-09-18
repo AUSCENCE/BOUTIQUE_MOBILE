@@ -6,6 +6,8 @@ const ENTREPRISE_KEY = 'boutique_entreprise_id';
 const ENTREPRISE_NOM_KEY = 'boutique_entreprise_nom';
 const ENTREPRISE_ROLE_KEY = 'boutique_entreprise_role';
 const KKIAPAY_PUBLIC_KEY_KEY = 'boutique_kkiapay_public_key';
+const USER_KEY = 'boutique_user';
+const PERMISSIONS_KEY = 'boutique_permissions';
 
 interface User {
     id: number;
@@ -30,16 +32,26 @@ interface AuthStore {
      * web admin (Paramètres > Paiement), not a build-time env var, so it can be
      * rotated without an app release. Null until the entreprise sets one. */
     kkiapayPublicKey: string | null;
+    /**
+     * Permissions de l'utilisateur **pour l'entreprise courante**, telles que
+     * renvoyées par GET /user/roles (`datas.entreprises[].permissions`). Un
+     * owner/créateur reçoit déjà la liste complète côté backend, donc aucun cas
+     * particulier à traiter ici. Sert à masquer ce que l'utilisateur ne peut pas
+     * faire plutôt que de le laisser se prendre un 403.
+     */
+    permissions: string[];
     isLoading: boolean;
 
     // Actions
     setAuth: (token: string, user: User, entreprises?: AuthEntreprise[]) => void;
     setContext: (token: string, entrepriseId: number, entrepriseNom?: string, role?: string, kkiapayPublicKey?: string | null) => void;
+    setPermissions: (permissions: string[]) => void;
+    hasPermission: (permission: string) => boolean;
     logout: () => Promise<void>;
     loadToken: () => Promise<void>;
 }
 
-export const useAuthStore = create<AuthStore>((set) => ({
+export const useAuthStore = create<AuthStore>((set, get) => ({
     token: null,
     user: null,
     entreprises: [],
@@ -47,12 +59,24 @@ export const useAuthStore = create<AuthStore>((set) => ({
     currentEntrepriseNom: null,
     currentRole: null,
     kkiapayPublicKey: null,
+    permissions: [],
     isLoading: true,
 
     setAuth: (token, user, entreprises = []) => {
         storage.setItem(TOKEN_KEY, token);
+        // `user` est persisté : sans ça, après un redémarrage de l'app on ne sait
+        // plus qui est connecté (nom affiché générique, et impossible de vérifier
+        // qu'un valideur ne valide pas sa propre demande de réduction).
+        storage.setItem(USER_KEY, JSON.stringify(user));
         set({ token, user, entreprises });
     },
+
+    setPermissions: (permissions) => {
+        storage.setItem(PERMISSIONS_KEY, JSON.stringify(permissions));
+        set({ permissions });
+    },
+
+    hasPermission: (permission) => get().permissions.includes(permission),
 
     setContext: (token, entrepriseId, entrepriseNom, role, kkiapayPublicKey) => {
         // The backend may not always return a fresh token here (Sanctum tokens
@@ -73,13 +97,23 @@ export const useAuthStore = create<AuthStore>((set) => ({
         } else {
             storage.deleteItem(KKIAPAY_PUBLIC_KEY_KEY);
         }
-        set((state) => ({
-            token: token || state.token,
-            currentEntrepriseId: entrepriseId,
-            currentEntrepriseNom: entrepriseNom ?? null,
-            currentRole: role ?? state.currentRole,
-            kkiapayPublicKey: kkiapayPublicKey ?? null,
-        }));
+        set((state) => {
+            // Les permissions sont propres à une entreprise : en changer doit les
+            // vider immédiatement, sinon l'UI afficherait pendant un instant les
+            // droits de l'entreprise précédente. `useSyncPermissions` les recharge.
+            const changementEntreprise = state.currentEntrepriseId !== entrepriseId;
+            if (changementEntreprise) {
+                storage.deleteItem(PERMISSIONS_KEY);
+            }
+            return {
+                token: token || state.token,
+                currentEntrepriseId: entrepriseId,
+                currentEntrepriseNom: entrepriseNom ?? null,
+                currentRole: role ?? state.currentRole,
+                kkiapayPublicKey: kkiapayPublicKey ?? null,
+                permissions: changementEntreprise ? [] : state.permissions,
+            };
+        });
     },
 
     logout: async () => {
@@ -88,7 +122,18 @@ export const useAuthStore = create<AuthStore>((set) => ({
         await storage.deleteItem(ENTREPRISE_NOM_KEY);
         await storage.deleteItem(ENTREPRISE_ROLE_KEY);
         await storage.deleteItem(KKIAPAY_PUBLIC_KEY_KEY);
-        set({ token: null, user: null, entreprises: [], currentEntrepriseId: null, currentEntrepriseNom: null, currentRole: null, kkiapayPublicKey: null });
+        await storage.deleteItem(USER_KEY);
+        await storage.deleteItem(PERMISSIONS_KEY);
+        set({
+            token: null,
+            user: null,
+            entreprises: [],
+            currentEntrepriseId: null,
+            currentEntrepriseNom: null,
+            currentRole: null,
+            kkiapayPublicKey: null,
+            permissions: [],
+        });
     },
 
     loadToken: async () => {
@@ -98,9 +143,13 @@ export const useAuthStore = create<AuthStore>((set) => ({
             const entNom = await storage.getItem(ENTREPRISE_NOM_KEY);
             const role = await storage.getItem(ENTREPRISE_ROLE_KEY);
             const kkiapayPublicKey = await storage.getItem(KKIAPAY_PUBLIC_KEY_KEY);
+            const userRaw = await storage.getItem(USER_KEY);
+            const permissionsRaw = await storage.getItem(PERMISSIONS_KEY);
             if (token) {
                 set({
                     token,
+                    user: safeParse<User | null>(userRaw, null),
+                    permissions: safeParse<string[]>(permissionsRaw, []),
                     currentEntrepriseId: entIdStr ? parseInt(entIdStr, 10) : null,
                     currentEntrepriseNom: entNom ?? null,
                     currentRole: role ?? null,
@@ -115,3 +164,13 @@ export const useAuthStore = create<AuthStore>((set) => ({
         }
     },
 }));
+
+/** Un JSON corrompu en storage ne doit pas empêcher l'app de démarrer. */
+function safeParse<T>(raw: string | null, fallback: T): T {
+    if (!raw) return fallback;
+    try {
+        return JSON.parse(raw) as T;
+    } catch {
+        return fallback;
+    }
+}

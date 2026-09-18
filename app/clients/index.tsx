@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/ui/EmptyState';
 import { Colors } from '@/constants/Colors';
 import clientService from '@/services/clientService';
 import { useAppTheme } from '@/store/themeStore';
@@ -37,20 +38,16 @@ export default function ClientsScreen() {
         isFetchingNextPage,
     } = useInfiniteQuery({
         queryKey: ['clients', debouncedSearch],
-        queryFn: ({ pageParam }) =>
-            clientService.listByEntreprise(pageParam, debouncedSearch || undefined).then((r: any) => r.datas ?? r.data ?? r),
+        queryFn: ({ pageParam }) => clientService.listByEntreprise(pageParam, debouncedSearch || undefined),
         initialPageParam: 1,
-        getNextPageParam: (lastPage: any) => {
-            const current = lastPage?.current_page ?? 1;
-            const last = lastPage?.last_page ?? 1;
-            return current < last ? current + 1 : undefined;
-        },
+        getNextPageParam: (lastPage) =>
+            lastPage.current_page < lastPage.last_page ? lastPage.current_page + 1 : undefined,
         placeholderData: keepPreviousData,
         retry: 1,
     });
 
     const clients: Client[] = useMemo(
-        () => (data?.pages ?? []).flatMap((page: any) => page?.data ?? []),
+        () => (data?.pages ?? []).flatMap((page) => page?.data ?? []),
         [data]
     );
 
@@ -107,10 +104,11 @@ export default function ClientsScreen() {
                     )}
                     contentContainerStyle={styles.list}
                     ListEmptyComponent={() => (
-                        <View style={styles.center}>
-                            <Ionicons name="people-outline" size={48} color={Colors.gray[300]} />
-                            <Text style={styles.emptyText}>Aucun client trouvé</Text>
-                        </View>
+                        <EmptyState
+                            icon="people-outline"
+                            title="Aucun client trouvé"
+                            hint="Ajoutez un client pour suivre ses achats, ses créances et lui appliquer son tarif."
+                        />
                     )}
                 />
             )}

@@ -51,19 +51,35 @@ export interface CartItem {
     image_url: string | null;
     prix_unitaire: number;
     quantite: number;
-    remise?: number; // percentage
     stock: number;
     taille_id?: number | null;
     taille_nom?: string | null;
 }
 
+export interface UserRef {
+    id: number;
+    name: string;
+}
+
+/**
+ * Demande de réduction sur une vente déjà enregistrée (table `reductions`).
+ * Ce n'est **pas** un catalogue de remises prédéfinies : le backend n'en a pas.
+ * Cycle de vie : un vendeur demande (`en_attente`), un valideur tranche
+ * (`validee` → `commande.montant_total` est décrémenté, ou `rejetee`).
+ */
 export interface Reduction {
     id: number;
-    nom: string;
-    type: 'pourcentage' | 'montant';
-    valeur: number;
-    code?: string;
-    actif?: boolean;
+    commande_id: number;
+    montant: number | string;
+    statut: 'en_attente' | 'validee' | 'rejetee';
+    statut_commande_lors_de_reduction?: string;
+    demandeur_id: number;
+    demandeur?: UserRef | null;
+    valide_par?: number | null;
+    validateur?: UserRef | null;
+    date_validation?: string | null;
+    created_at?: string;
+    commande?: Vente;
 }
 
 export interface Facture {
@@ -91,19 +107,98 @@ export interface Reglement {
 // Representing "Commande" which is mapped to sales
 export interface Vente {
     id: number;
-    reference: string;
+    /** Numéro de vente réel côté backend (`commandes.code`, ex. "VTE-000123"). */
+    code: string;
+    /**
+     * Le modèle Commande n'a pas de colonne `reference` — ce champ n'existe que
+     * pour les anciens appelants et vaut toujours `undefined` en pratique.
+     * Afficher `code`.
+     */
+    reference?: string;
+    type?: 'vente_directe' | 'commande';
     date_commande: string;
     date?: string;
     total?: number;
     montant_total?: number;
+    montant_paye?: number;
+    reste_a_payer?: number;
+    /** Pas de colonne `remise` sur Commande : dériver des `reductions` validées + `lignes[].remise`. */
     remise?: number;
     statut: string;
     mode_paiement?: string;
     montant_recu?: number;
     monnaie?: number;
     client_nom?: string;
-    client?: { id: number; nom?: string; };
+    client?: { id: string; nom?: string; telephone?: string } | null;
+    client_id?: string | null;
+    user?: UserRef | null;
     lignes: LigneVente[];
+    reductions?: Reduction[];
+    retours?: RetourCommande[];
+    factures?: Facture[];
+    reglements?: Reglement[];
+}
+
+export interface LigneRetour {
+    id: number;
+    ligne_commande_id: number;
+    reference_id: number;
+    taille_id?: number | null;
+    quantite_retournee: number;
+    prix_unitaire: number | string;
+    sous_total?: number | string;
+    reference?: { produit?: { name: string }; reference: string };
+    taille?: { id: number; libelle: string } | null;
+}
+
+export interface RetourCommande {
+    id: number;
+    code: string;
+    commande_id: number;
+    montant_avoir: number | string;
+    motif?: string | null;
+    statut: 'en_attente' | 'valide' | 'rembourse' | 'rejete';
+    created_at?: string;
+    commande?: Vente;
+    user?: UserRef | null;
+    lignes?: LigneRetour[];
+}
+
+export interface AttributionStock {
+    id: number;
+    vendeur_id: number;
+    vendeur?: UserRef | null;
+    reference_entreprise_id: number;
+    reference_entreprise?: {
+        id: number;
+        reference?: { reference: string; produit?: { name: string } };
+    } | null;
+    taille_id?: number | null;
+    taille?: { id: number; libelle: string } | null;
+    quantite: number;
+    quantite_restante: number;
+    statut: 'en_attente' | 'acceptee' | 'rejetee';
+    created_at?: string;
+}
+
+/** Notification Laravel (`notifications`), telle que renvoyée par GET /notifications. */
+export interface AppNotification {
+    id: string; // UUID
+    type: string;
+    data: Record<string, any>;
+    read_at: string | null;
+    created_at: string;
+}
+
+/** Sous-ensemble de DashboardController::buildStats() utilisé par l'app mobile. */
+export interface DashboardStats {
+    orders_count: number;
+    ca_brut: number | string;
+    ca_net: number | string;
+    total_retours: number | string;
+    total_reductions: number | string;
+    low_stock_count: number;
+    solde_caisse: number | string;
 }
 
 export interface LigneVente {

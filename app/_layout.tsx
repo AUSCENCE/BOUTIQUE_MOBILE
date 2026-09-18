@@ -1,3 +1,4 @@
+import { useSyncPermissions } from '@/hooks/use-can';
 import { useAuthStore } from '@/store/authStore';
 import { useThemeStore } from '@/store/themeStore';
 import {
@@ -28,6 +29,10 @@ const queryClient = new QueryClient({
 function AuthGuard() {
   const { token, isLoading } = useAuthStore();
   const segments = useSegments();
+
+  // Rafraîchit les permissions de l'entreprise courante ; monté ici pour n'exister
+  // qu'une fois dans l'app. Les permissions persistées servent en attendant.
+  useSyncPermissions();
 
   useEffect(() => {
     if (isLoading) return;
@@ -96,10 +101,66 @@ export default function RootLayout() {
           }}
         />
         <Stack.Screen
-          name="modal/reduction"
+          name="modal/client-picker"
           options={{
             presentation: 'modal',
-            title: 'Appliquer une réduction',
+            title: 'Choisir un client',
+            headerStyle: { backgroundColor: brandColor },
+            headerTintColor: '#fff',
+            headerTitleStyle: { fontFamily: 'Outfit_600SemiBold' },
+          }}
+        />
+        <Stack.Screen
+          name="modal/reduction-request"
+          options={{
+            presentation: 'modal',
+            title: 'Demander une réduction',
+            headerStyle: { backgroundColor: brandColor },
+            headerTintColor: '#fff',
+            headerTitleStyle: { fontFamily: 'Outfit_600SemiBold' },
+          }}
+        />
+        <Stack.Screen
+          name="modal/retour-form"
+          options={{
+            presentation: 'modal',
+            title: 'Retour de marchandise',
+            headerStyle: { backgroundColor: brandColor },
+            headerTintColor: '#fff',
+            headerTitleStyle: { fontFamily: 'Outfit_600SemiBold' },
+          }}
+        />
+        <Stack.Screen
+          name="reductions/index"
+          options={{
+            title: 'Demandes de réduction',
+            headerStyle: { backgroundColor: brandColor },
+            headerTintColor: '#fff',
+            headerTitleStyle: { fontFamily: 'Outfit_600SemiBold' },
+          }}
+        />
+        <Stack.Screen
+          name="retours/index"
+          options={{
+            title: 'Retours et avoirs',
+            headerStyle: { backgroundColor: brandColor },
+            headerTintColor: '#fff',
+            headerTitleStyle: { fontFamily: 'Outfit_600SemiBold' },
+          }}
+        />
+        <Stack.Screen
+          name="notifications/index"
+          options={{
+            title: 'Notifications',
+            headerStyle: { backgroundColor: brandColor },
+            headerTintColor: '#fff',
+            headerTitleStyle: { fontFamily: 'Outfit_600SemiBold' },
+          }}
+        />
+        <Stack.Screen
+          name="attributions/index"
+          options={{
+            title: 'Mon stock attribué',
             headerStyle: { backgroundColor: brandColor },
             headerTintColor: '#fff',
             headerTitleStyle: { fontFamily: 'Outfit_600SemiBold' },

@@ -1,7 +1,8 @@
-import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { StatutBadge } from '@/components/ui/StatutBadge';
 import { Colors } from '@/constants/Colors';
 import clientService from '@/services/clientService';
+import { useCartStore } from '@/store/cartStore';
 import { useAppTheme, useThemeStore } from '@/store/themeStore';
 import { ClientDetails } from '@/types';
 import { toNumber } from '@/utils/money';
@@ -12,6 +13,7 @@ import React from 'react';
 import {
     ActivityIndicator,
     Alert,
+    Linking,
     ScrollView,
     StyleSheet,
     Text,
@@ -19,17 +21,6 @@ import {
     View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-
-function statutBadge(statut: string) {
-    switch (statut) {
-        case 'livree': case 'livrée': return <Badge label="Livrée" variant="success" />;
-        case 'payee': case 'payée': return <Badge label="Payée" variant="success" />;
-        case 'en_attente': return <Badge label="En attente" variant="warning" />;
-        case 'validee': case 'validée': return <Badge label="Validée" variant="info" />;
-        case 'annulee': case 'annulée': return <Badge label="Annulée" variant="error" />;
-        default: return <Badge label={statut} variant="default" />;
-    }
-}
 
 function formatDate(dateStr: string) {
     if (!dateStr) return '';
@@ -41,10 +32,11 @@ export default function ClientDetailScreen() {
     const theme = useAppTheme();
     const currency = useThemeStore(s => s.currency);
     const queryClient = useQueryClient();
+    const setClient = useCartStore((s) => s.setClient);
 
     const { data, isLoading } = useQuery({
         queryKey: ['client', id],
-        queryFn: () => clientService.showWithDetails(id).then((r: any) => r.datas ?? r.data ?? r),
+        queryFn: () => clientService.showWithDetails(id),
         retry: 1,
         enabled: !!id,
     });
@@ -66,12 +58,32 @@ export default function ClientDetailScreen() {
                             queryClient.invalidateQueries({ queryKey: ['clients'] });
                             router.back();
                         } catch (e: any) {
-                            Alert.alert('Erreur', e.response?.data?.message || 'Impossible de supprimer ce client (il a peut-être des commandes).');
+                            // Message métier du backend (« client ayant des commandes »),
+                            // remonté par `unwrap()`.
+                            Alert.alert('Suppression impossible', e.message || 'Impossible de supprimer ce client.');
                         }
                     },
                 },
             ]
         );
+    };
+
+    /** Numéro nettoyé pour les liens tel:/sms:/WhatsApp. */
+    const numero = (details?.client.telephone ?? '').replace(/[^0-9+]/g, '');
+
+    const ouvrirLien = async (url: string, indisponible: string) => {
+        try {
+            await Linking.openURL(url);
+        } catch {
+            Alert.alert('Action indisponible', indisponible);
+        }
+    };
+
+    /** Démarre une vente au POS avec ce client déjà rattaché. */
+    const nouvelleVente = () => {
+        if (!details) return;
+        setClient(details.client);
+        router.replace('/(tabs)');
     };
 
     if (isLoading || !details) {
@@ -119,6 +131,64 @@ export default function ClientDetailScreen() {
                     </View>
                 </View>
 
+                {/* Actions rapides du comptoir */}
+                <View style={styles.quickRow}>
+                    <TouchableOpacity
+                        style={styles.quickBtn}
+                        onPress={() => ouvrirLien(`tel:${numero}`, "Impossible de lancer l'appel.")}
+                        disabled={!numero}
+                    >
+                        <View style={[styles.quickIcon, { backgroundColor: theme.brand[50] }]}>
+                            <Ionicons name="call-outline" size={18} color={theme.brand[500]} />
+                        </View>
+                        <Text style={styles.quickLabel}>Appeler</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        style={styles.quickBtn}
+                        onPress={() => ouvrirLien(`sms:${numero}`, "Impossible d'ouvrir la messagerie.")}
+                        disabled={!numero}
+                    >
+                        <View style={[styles.quickIcon, { backgroundColor: theme.brand[50] }]}>
+                            <Ionicons name="chatbubble-outline" size={18} color={theme.brand[500]} />
+                        </View>
+                        <Text style={styles.quickLabel}>SMS</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        style={styles.quickBtn}
+                        onPress={() =>
+                            ouvrirLien(
+                                `whatsapp://send?phone=${numero}`,
+                                "WhatsApp n'est pas installé sur cet appareil."
+                            )
+                        }
+                        disabled={!numero}
+                    >
+                        <View style={[styles.quickIcon, { backgroundColor: Colors.success[50] }]}>
+                            <Ionicons name="logo-whatsapp" size={18} color={Colors.success[600]} />
+                        </View>
+                        <Text style={styles.quickLabel}>WhatsApp</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={styles.quickBtn} onPress={nouvelleVente}>
+                        <View style={[styles.quickIcon, { backgroundColor: theme.brand[50] }]}>
+                            <Ionicons name="cart-outline" size={18} color={theme.brand[500]} />
+                        </View>
+                        <Text style={styles.quickLabel}>Vendre</Text>
+                    </TouchableOpacity>
+                </View>
+
+                {total_creances > 0 && (
+                    <View style={styles.creanceBanner}>
+                        <Ionicons name="alert-circle-outline" size={18} color={Colors.error[600]} />
+                        <Text style={styles.creanceText}>
+                            Ce client doit encore{' '}
+                            <Text style={styles.creanceMontant}>
+                                {total_creances.toLocaleString('fr-FR')} {currency}
+                            </Text>
+                            .
+                        </Text>
+                    </View>
+                )}
+
                 <View style={styles.actionsRow}>
                     <Button
                         title="Éditer"
@@ -147,7 +217,7 @@ export default function ClientDetailScreen() {
                         <View key={c.id} style={styles.orderCard}>
                             <View style={styles.orderTop}>
                                 <Text style={styles.orderCode}>{c.code}</Text>
-                                {statutBadge(c.statut)}
+                                <StatutBadge statut={c.statut} />
                             </View>
                             <Text style={styles.orderDate}>{formatDate(c.created_at)}</Text>
                             <View style={styles.orderBottom}>
@@ -186,6 +256,28 @@ const styles = StyleSheet.create({
     },
     statValue: { fontFamily: 'Outfit_700Bold', fontSize: 16, color: Colors.gray[800] },
     statLabel: { fontFamily: 'Outfit_400Regular', fontSize: 10, color: Colors.gray[500], textAlign: 'center' },
+    quickRow: { flexDirection: 'row', paddingHorizontal: 16, marginTop: 18, gap: 8 },
+    quickBtn: { flex: 1, alignItems: 'center', gap: 6 },
+    quickIcon: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    quickLabel: { fontFamily: 'Outfit_500Medium', fontSize: 11, color: Colors.gray[600] },
+    creanceBanner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        backgroundColor: Colors.error[50],
+        borderRadius: 10,
+        marginHorizontal: 16,
+        marginTop: 18,
+        padding: 12,
+    },
+    creanceText: { flex: 1, fontFamily: 'Outfit_400Regular', fontSize: 13, color: Colors.error[600] },
+    creanceMontant: { fontFamily: 'Outfit_700Bold' },
     actionsRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, marginTop: 20 },
     sectionTitle: {
         fontFamily: 'Outfit_600SemiBold', fontSize: 15, color: Colors.gray[700],

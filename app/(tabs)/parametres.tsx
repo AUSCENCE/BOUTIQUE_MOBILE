@@ -103,6 +103,18 @@ export default function ParametresScreen() {
                     />
                     <View style={styles.divider} />
                     <SettingRow
+                        icon="notifications-outline"
+                        label="Notifications"
+                        onPress={() => router.push('/notifications/index' as any)}
+                    />
+                    <View style={styles.divider} />
+                    <SettingRow
+                        icon="cube-outline"
+                        label="Mon stock attribué"
+                        onPress={() => router.push('/attributions/index' as any)}
+                    />
+                    <View style={styles.divider} />
+                    <SettingRow
                         icon="wallet-outline"
                         label="Dépenses"
                         onPress={() => router.push('/depenses/index' as any)}
@@ -146,8 +158,14 @@ export default function ParametresScreen() {
                 <Section title="Ventes">
                     <SettingRow
                         icon="pricetag-outline"
-                        label="Gérer les réductions"
-                        onPress={() => Alert.alert('Réductions', 'Accédez à la liste des réductions depuis le web')}
+                        label="Demandes de réduction"
+                        onPress={() => router.push('/reductions/index' as any)}
+                    />
+                    <View style={styles.divider} />
+                    <SettingRow
+                        icon="arrow-undo-outline"
+                        label="Retours et avoirs"
+                        onPress={() => router.push('/retours/index' as any)}
                     />
                     <View style={styles.divider} />
                     <SettingRow
