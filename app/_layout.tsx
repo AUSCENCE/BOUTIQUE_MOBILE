@@ -1,3 +1,4 @@
+import { AbonnementExpire } from '@/components/ui/AbonnementExpire';
 import { useSyncPermissions } from '@/hooks/use-can';
 import { useAuthStore } from '@/store/authStore';
 import { useThemeStore } from '@/store/themeStore';
@@ -297,6 +298,7 @@ export default function RootLayout() {
           }}
         />
       </Stack>
+      <AbonnementExpire />
       <StatusBar style="light" />
     </QueryClientProvider>
   );

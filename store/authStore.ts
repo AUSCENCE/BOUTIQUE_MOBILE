@@ -40,6 +40,12 @@ interface AuthStore {
      * faire plutôt que de le laisser se prendre un 403.
      */
     permissions: string[];
+    /**
+     * L'entreprise courante n'a plus d'abonnement actif : le backend refuse tout
+     * en 403 (`CheckAbonnement`). Positionné par l'intercepteur axios, affiché par
+     * `AbonnementExpire`. Non persisté : on revérifie à chaque lancement.
+     */
+    abonnementExpire: boolean;
     isLoading: boolean;
 
     // Actions
@@ -47,6 +53,7 @@ interface AuthStore {
     setContext: (token: string, entrepriseId: number, entrepriseNom?: string, role?: string, kkiapayPublicKey?: string | null) => void;
     setPermissions: (permissions: string[]) => void;
     hasPermission: (permission: string) => boolean;
+    setAbonnementExpire: (expire: boolean) => void;
     logout: () => Promise<void>;
     loadToken: () => Promise<void>;
 }
@@ -60,6 +67,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     currentRole: null,
     kkiapayPublicKey: null,
     permissions: [],
+    abonnementExpire: false,
     isLoading: true,
 
     setAuth: (token, user, entreprises = []) => {
@@ -77,6 +85,8 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     },
 
     hasPermission: (permission) => get().permissions.includes(permission),
+
+    setAbonnementExpire: (expire) => set({ abonnementExpire: expire }),
 
     setContext: (token, entrepriseId, entrepriseNom, role, kkiapayPublicKey) => {
         // The backend may not always return a fresh token here (Sanctum tokens
@@ -112,6 +122,8 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
                 currentRole: role ?? state.currentRole,
                 kkiapayPublicKey: kkiapayPublicKey ?? null,
                 permissions: changementEntreprise ? [] : state.permissions,
+                // L'abonnement est propre à l'entreprise : la nouvelle sera revérifiée.
+                abonnementExpire: changementEntreprise ? false : state.abonnementExpire,
             };
         });
     },
@@ -133,6 +145,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
             currentRole: null,
             kkiapayPublicKey: null,
             permissions: [],
+            abonnementExpire: false,
         });
     },
 

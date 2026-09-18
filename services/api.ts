@@ -48,7 +48,28 @@ api.interceptors.request.use((config) => {
     return config;
 });
 
-// Response interceptor — auto-logout on 401
+/**
+ * Message à montrer à l'utilisateur pour une erreur axios.
+ *
+ * `ApiResponseTools::format()` répond en **HTTP 422** quand `success` vaut false
+ * (et 403/404 pour les refus d'accès) : axios lève alors une erreur dont le
+ * `message` est technique (« Request failed with status code 422 »). Le vrai
+ * message métier est dans le corps de la réponse.
+ */
+export function messageErreurApi(error: any): string {
+    const message = error?.response?.data?.message;
+    if (typeof message === 'string' && message.trim() !== '') {
+        return message;
+    }
+    return error?.message || 'Une erreur est survenue.';
+}
+
+/** 403 renvoyé par le middleware `CheckAbonnement` du backend. */
+export function estAbonnementExpire(error: any): boolean {
+    return error?.response?.status === 403 && /abonnement/i.test(error?.response?.data?.message ?? '');
+}
+
+// Response interceptor — auto-logout on 401, abonnement expiré sur 403
 api.interceptors.response.use(
     (response) => response,
     (error) => {
@@ -58,7 +79,12 @@ api.interceptors.response.use(
                 useAuthStore.getState().logout();
             }
         }
-        console.error('API Error:', error.response?.data?.message || error.message);
+        if (estAbonnementExpire(error)) {
+            useAuthStore.getState().setAbonnementExpire(true);
+        }
+        // Les écrans affichent `e.message` : on y place le message du backend.
+        error.message = messageErreurApi(error);
+        console.error('API Error:', error.message);
         return Promise.reject(error);
     }
 );
@@ -70,9 +96,11 @@ export const getEntrepriseId = (): number => {
     return id;
 };
 
-// ApiResponseTools::format() on the backend always returns HTTP 200, even for
-// `success: false` responses (validation/business errors) — axios never throws
-// on those. Callers that need failures to actually reject must go through this.
+// ApiResponseTools::format() répond en 422 quand `success` est false (erreur
+// rejetée par axios, cf. messageErreurApi). unwrap() reste la garde pour une
+// réponse 2xx qui porterait malgré tout `success: false` (ancienne version du
+// backend encore déployée, réponse construite à la main) : sans elle, l'app
+// afficherait un succès alors que rien n'a été enregistré.
 export interface ApiEnvelope<T> {
     message: string;
     success: boolean;

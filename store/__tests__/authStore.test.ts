@@ -66,11 +66,25 @@ describe('AuthStore', () => {
         expect(useAuthStore.getState().permissions).toEqual(['update-commandes']);
     });
 
+    // L'abonnement est propre à une entreprise : en changer doit lever l'écran
+    // bloquant, la nouvelle entreprise sera revérifiée à la prochaine requête.
+    it('should reset the expired subscription flag when switching entreprise', () => {
+        useAuthStore.getState().setContext('fake-token', 5, 'Boutique A');
+        useAuthStore.getState().setAbonnementExpire(true);
+
+        useAuthStore.getState().setContext('fake-token', 5, 'Boutique A');
+        expect(useAuthStore.getState().abonnementExpire).toBe(true);
+
+        useAuthStore.getState().setContext('fake-token', 9, 'Boutique B');
+        expect(useAuthStore.getState().abonnementExpire).toBe(false);
+    });
+
     it('should clear data on logout', async () => {
         const mockUser = { id: 1, name: 'x', email: 'x' };
         useAuthStore.getState().setAuth('fake-token', mockUser, []);
         useAuthStore.getState().setContext('fake-token', 5);
         useAuthStore.getState().setPermissions(['update-commandes']);
+        useAuthStore.getState().setAbonnementExpire(true);
 
         await useAuthStore.getState().logout();
 
@@ -79,5 +93,6 @@ describe('AuthStore', () => {
         expect(state.user).toBeNull();
         expect(state.currentEntrepriseId).toBeNull();
         expect(state.permissions).toEqual([]);
+        expect(state.abonnementExpire).toBe(false);
     });
 });

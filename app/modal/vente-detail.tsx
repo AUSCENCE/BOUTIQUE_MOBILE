@@ -41,7 +41,8 @@ export default function VenteDetailModal() {
     const queryClient = useQueryClient();
     const [loadingTicket, setLoadingTicket] = useState(false);
     const userId = useAuthStore((s) => s.user?.id);
-    const peutValider = useCan('update-commandes');
+    // Même permission que la route `POST /reductions/{id}/valider` (eperm).
+    const peutValider = useCan('validate-reductions');
     const peutRetourner = useCan('store-commandes');
 
     const handleVoirTicket = async () => {
@@ -101,9 +102,8 @@ export default function VenteDetailModal() {
     const eligibilite = eligibiliteReduction(vente);
 
     /**
-     * Un vendeur peut avoir `update-commandes` sans être pour autant habilité à
-     * valider sa propre demande. Le backend ne fait pas cette distinction — on
-     * la pose ici pour éviter l'auto-validation.
+     * Le backend ne contrôle que la permission `validate-reductions`, pas
+     * l'identité du demandeur : on interdit ici l'auto-validation d'une demande.
      */
     const peutTrancher = (r: Reduction) => peutValider && r.demandeur_id !== userId;
 

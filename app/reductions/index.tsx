@@ -43,7 +43,8 @@ export default function ReductionsScreen() {
     const currency = useThemeStore((s) => s.currency);
     const queryClient = useQueryClient();
     const userId = useAuthStore((s) => s.user?.id);
-    const peutValider = useCan('update-commandes');
+    // Même permission que la route `POST /reductions/{id}/valider` (eperm).
+    const peutValider = useCan('validate-reductions');
 
     const {
         data,
@@ -81,8 +82,8 @@ export default function ReductionsScreen() {
         onError: (e: any) => Alert.alert('Erreur', e.message || 'Action impossible.'),
     });
 
-    // Cf. vente-detail : `update-commandes` ne distingue pas le demandeur du
-    // valideur côté backend, on refuse donc l'auto-validation ici.
+    // Cf. vente-detail : le backend ne distingue pas le demandeur du valideur,
+    // on refuse donc l'auto-validation ici.
     const peutTrancher = (r: Reduction) => peutValider && r.demandeur_id !== userId;
 
     const total = reductions.reduce((s, r) => s + toNumber(r.montant), 0);

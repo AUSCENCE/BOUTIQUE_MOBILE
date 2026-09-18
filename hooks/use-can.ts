@@ -10,7 +10,7 @@ import { useEffect } from 'react';
  * (middleware `eperm:`) : ne jamais s'appuyer là-dessus pour de la sécurité.
  *
  * ```tsx
- * const peutValider = useCan('update-commandes');
+ * const peutValider = useCan('validate-reductions');
  * ```
  */
 export function useCan(permission: string): boolean {
